@@ -6,10 +6,12 @@ extends Node
 var _nombre := ""
 var _muertes := 0
 var _salas := 0
+var _shaders := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	SignalBus.shaders_loaded.connect(func(): _shaders = true)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--prueba="):
 			_nombre = a.substr(9)
@@ -35,9 +37,27 @@ func _esperar(seg: float) -> void:
 	await get_tree().create_timer(seg, true, false, true).timeout
 
 
+## Espera a que el menú termine la carga de shaders y la terminal de la intro (cambiar de escena antes rompe
+## su secuencia, igual que en el original).
+func _menu_listo() -> void:
+	var t := 0.0
+	while not _shaders and t < 120.0:
+		await _esperar(0.25); t += 0.25
+	# y a que la terminal de la intro termine de escribir (tiene la propiedad done)
+	while t < 180.0:
+		var abierta := false
+		for n in get_tree().root.find_children("*", "Control", true, false):
+			if n.get_script() and n.get_script().resource_path.ends_with("hacker_terminal_overlay.gd") and not n.done:
+				abierta = true
+		if not abierta:
+			break
+		await _esperar(0.5); t += 0.5
+	await _esperar(1.0)
+
+
 ## Arranca al menú principal: plataforma local, sustitutos cargados y video del menú en Theora.
 func _p_arranque() -> String:
-	await _esperar(3.0)
+	await _menu_listo()
 	if Platform.get_type() != BasePlatform.Type.LOCAL:
 		return "la plataforma no es la local"
 	var escena := get_tree().current_scene
@@ -52,6 +72,7 @@ func _p_arranque() -> String:
 
 ## Una partida de verdad (Piel) con apuntado automático: entra a las salas, mata y las termina.
 func _p_partida() -> String:
+	await _menu_listo()
 	SignalBus.enemy_died.connect(func(_e): _muertes += 1)
 	SignalBus.room_finished_first_time.connect(func(_r): _salas += 1)
 	G.selected_parasite = G.ParasiteType.GREEN
@@ -71,6 +92,10 @@ func _p_partida() -> String:
 			continue
 		G.player.teleport(Transform2D(0.0, sala.get_random_point()))
 		G.main.reset_camera_pos()
+		await _esperar(0.3)
+		if sala.has_method("enter"):
+			sala.enter()
+		Input.action_press(&"shoot")
 		var t := 0.0
 		var antes := _salas
 		while _salas == antes and t < 45.0:
@@ -78,6 +103,7 @@ func _p_partida() -> String:
 			await _esperar(0.25)
 			t += 0.25
 		hechas += 1
+	Input.action_release(&"shoot")
 	print("salas terminadas: %d, enemigos muertos: %d" % [_salas, _muertes])
 	if _salas < 3:
 		return "solo terminó %d salas" % _salas
