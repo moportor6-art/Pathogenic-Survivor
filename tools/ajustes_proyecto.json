@@ -1,0 +1,6 @@
+{
+  "_nota": "Cambios del port sobre project.binary del original (texto = String de Godot). Las claves nuevas van al final (autoloads después de los del juego).",
+  "_custom_features": "",
+  "application/run/main_scene": "uid://xr5diapanqm4",
+  "autoload/Steam": "*res://port/stubs/steam.gd"
+}

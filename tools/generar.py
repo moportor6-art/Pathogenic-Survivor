@@ -2,8 +2,9 @@
 """Genera desde tu pck lo que el port necesita derivar del original (va a build/generado, nunca al repo):
 - gfx/videos/*.ogv: los videos .mp4 pasados a Theora (720p) para el VideoPlayback del port.
 - .godot/global_script_class_cache.cfg: la lista de clases del original más las clases nuevas de port/.
+- project.binary: los ajustes del original con los cambios de tools/ajustes_proyecto.json.
 Uso: generar.py <pathogenic.pck original> [--sin-videos]"""
-import os, re, sys, subprocess, tempfile
+import os, re, sys, struct, json, subprocess, tempfile
 sys.path.insert(0, os.path.dirname(__file__))
 import pck
 
@@ -37,6 +38,26 @@ def cache_clases(f, ents):
         else: txt = txt.rstrip().rstrip(']') + ', ' + nuevo + ']\n'
     escribir('.godot/global_script_class_cache.cfg', txt.encode())
 
+def _cadena(txt):
+    b = txt.encode(); return struct.pack('<II', 4, len(b)) + b + b'\0' * ((4 - len(b) % 4) % 4)
+
+def proyecto(f, ents):
+    ajustes = {k: v for k, v in json.load(open(os.path.join(RAIZ, 'tools', 'ajustes_proyecto.json'))).items() if not k.startswith('_nota')}
+    d = leer_archivo(f, ents['project.binary'])
+    assert d[:4] == b'ECFG'
+    n, = struct.unpack('<I', d[4:8]); p = 8; pares = []
+    for _ in range(n):
+        kl, = struct.unpack('<I', d[p:p + 4]); k = d[p + 4:p + 4 + kl]; p += 4 + kl
+        vl, = struct.unpack('<I', d[p:p + 4]); v = d[p + 4:p + 4 + vl]; p += 4 + vl
+        pares.append([k, v])
+    claves = {k.decode(): i for i, (k, _) in enumerate(pares)}
+    for k, v in ajustes.items():
+        if k in claves: pares[claves[k]][1] = _cadena(v)
+        else: pares.append([k.encode(), _cadena(v)])
+    out = b'ECFG' + struct.pack('<I', len(pares))
+    for k, v in pares: out += struct.pack('<I', len(k)) + k + struct.pack('<I', len(v)) + v
+    escribir('project.binary', out)
+
 def escribir(rel, datos):
     p = os.path.join(GEN, rel); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(datos)
 
@@ -57,6 +78,7 @@ def main(orig, sin_videos=False):
     f, _, lista = pck.leer(orig)
     ents = {e[0]: e for e in lista}
     cache_clases(f, ents)
+    proyecto(f, ents)
     if not sin_videos: videos(f, ents)
     print('generado en', GEN)
 

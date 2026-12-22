@@ -2,7 +2,7 @@
 """Arma el pck del port: el pck original + build/generado/ + port/ (reemplazan o añaden archivos).
 Uso: armar.py <pathogenic.pck original> <salida.pck>
 - port/<ruta> sustituye res://<ruta> (o lo añade).
-- port/override.cfg va dentro del pck y también junto a la salida (ajustes y autoloads del port)."""
+- Los ajustes del proyecto (autoloads, escena de arranque…) van en tools/ajustes_proyecto.json (generar.py)."""
 import os, sys, shutil
 sys.path.insert(0, os.path.dirname(__file__))
 import pck
@@ -10,11 +10,12 @@ import pck
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = os.path.join(RAIZ, 'port')
 GEN = os.path.join(RAIZ, 'build', 'generado')   # derivado del original (tools/generar.py), va debajo de port/
+PORT_EXTRA = None   # probar.py: carpeta con las pruebas, encima de port/
 
 def main(orig, salida):
     f, info, ents = pck.leer(orig)
     nuevos = {}
-    for raiz in (GEN, PORT):
+    for raiz in [r for r in (GEN, PORT, PORT_EXTRA) if r]:
         for d, _, fs in os.walk(raiz):
             for n in fs:
                 if n == '.gitkeep': continue
@@ -28,8 +29,6 @@ def main(orig, salida):
         if p not in vistos: lista.append((p, src))
     os.makedirs(os.path.dirname(os.path.abspath(salida)), exist_ok=True)
     pck.escribir(salida, info[1:4], lista)
-    if 'override.cfg' in nuevos:
-        shutil.copy(nuevos['override.cfg'], os.path.join(os.path.dirname(os.path.abspath(salida)), 'override.cfg'))
     print(f"{salida}: {len(lista)} archivos ({len(vistos)} cambiados, {len(nuevos) - len(vistos)} nuevos)")
 
 if __name__ == '__main__':
