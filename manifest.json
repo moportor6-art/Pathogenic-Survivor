@@ -1,0 +1,9 @@
+{
+ "latest": "0.1",
+ "app_min": "0.1",
+ "app_url": {
+  "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe"
+ },
+ "notes": "Base: motor 4.7.2, sin Steam, videos con Theora y actualizador",
+ "layers": {}
+}

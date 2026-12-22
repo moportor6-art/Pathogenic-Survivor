@@ -1,0 +1,10 @@
+Pathogenic Survivor (port fangame sin fines de lucro de Pathogenic, de Aberrant Labs / Slug Disco)
+
+Necesitas tu copia de Pathogenic (Steam).
+1. Copia PathogenicSurvivor.exe y PathogenicSurvivor.pck en la carpeta del juego
+   (Steam > Pathogenic > Administrar > Ver archivos locales), junto a pathogenic.pck.
+   Si tu juego está en la ruta normal de Steam (C:, D: o E:), también funciona desde cualquier carpeta.
+2. Abre PathogenicSurvivor.exe.
+
+Tu juego original no se modifica. Las partidas del port se guardan aparte.
+Windows puede avisar de que el programa no está firmado: "Más información" > "Ejecutar de todas formas".
