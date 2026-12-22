@@ -1,8 +1,8 @@
 diff --git a/main/main.cpp b/main/main.cpp
-index 2fc62fd..36f79ed 100644
+index 2fc62fd..8432e61 100644
 --- a/main/main.cpp
 +++ b/main/main.cpp
-@@ -2108,6 +2108,41 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
+@@ -2108,6 +2108,48 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
  #ifdef TOOLS_ENABLED
  		found_project = true;
  #endif
@@ -27,6 +27,13 @@ index 2fc62fd..36f79ed 100644
 +					print_verbose("Port: juego montado desde " + r);
 +					montado = true;
 +					break;
++				}
++			}
++			if (montado && !lista.is_empty()) {
++				// Capa del actualizador (lo que cambió desde la app base): encima de todo, reemplaza archivos.
++				String capa = String(GLOBAL_GET("port/capa/ruta")).replace("{user}", OS::get_singleton()->get_user_data_dir());
++				if (!capa.is_empty() && FileAccess::exists(capa) && PackedData::get_singleton()->add_pack(capa, true, 0) == OK) {
++					globals->set_setting("port/capa/montada", capa);
 +				}
 +			}
 +			if (!montado) {

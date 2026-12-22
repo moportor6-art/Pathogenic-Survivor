@@ -23,4 +23,10 @@ Ver [ROADMAP.md](ROADMAP.md).
 
 ## Herramientas
 
+- `motor/compilar.sh`: compila el motor del port (Godot 4.7.2 + LimboAI + parche que monta tu pck y la capa).
+- `tools/generar.py <pck>`: deriva de tu pck lo necesario (videos Theora, ajustes, listas) en `build/generado`.
+- `tools/armar.py <salida>` / `tools/empaquetar.py`: arma `port.pck` y la versión de Windows.
+- `tools/hacer_capa.py`: publica una versión como capa del actualizador (`manifest.json` en `builds`).
+- `tools/probar.py <pck>`: pruebas sin ventana.
+
 - `tools/pck.py <pathogenic.pck> [salida] [filtro]`: lista o extrae el pck (formato 4, sin cifrar).

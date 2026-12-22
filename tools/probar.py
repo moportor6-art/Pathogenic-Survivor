@@ -8,7 +8,7 @@ import armar, generar
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get('GODOT', '/home/claude/godot47/godot/bin/godot.linuxbsd.editor.x86_64.llvm')
-TODAS = ['arranque', 'partida', 'sin_juego']
+TODAS = ['arranque', 'partida', 'sin_juego', 'actualizador_1', 'actualizador_2']
 
 def main(orig, nombres):
     # pck de pruebas: el del port + pruebas/port + autoload PruebaPort
@@ -26,6 +26,24 @@ def main(orig, nombres):
     juego = os.path.join(RAIZ, 'build', 'pruebas', 'pathogenic.pck')
     if not os.path.exists(juego): os.symlink(os.path.abspath(orig), juego)
     generar.main(orig, sin_videos=True)  # deja generado/ como el del port normal
+    # builds de prueba para el actualizador: capa 9.9 que cambia port/prueba_capa.txt
+    bpr = os.path.join(RAIZ, 'build', 'pruebas', 'builds'); shutil.rmtree(bpr, ignore_errors=True)
+    tmpd = tempfile.mkdtemp(); os.makedirs(os.path.join(tmpd, 'port'))
+    open(os.path.join(tmpd, 'port', 'prueba_capa.txt'), 'w').write('capa 9.9\n')
+    nuevo = os.path.join(RAIZ, 'build', 'pruebas', 'port_9.9.pck')
+    armar.PORT_EXTRA = None
+    viejo_port = armar.PORT
+    try:
+        armar.PORT_EXTRA = tmpd
+        armar.PORT = os.path.join(RAIZ, 'pruebas')   # mismo contenido que port.pck de pruebas, salvo el txt
+        armar.main(nuevo)
+    finally:
+        armar.PORT = viejo_port
+    # el pck de pruebas lleva port/ + pruebas/; el 9.9 lleva pruebas/ + txt: se compara contra uno igual sin txt
+    base_cmp = os.path.join(RAIZ, 'build', 'pruebas', 'port_base.pck')
+    armar.PORT_EXTRA = None; armar.PORT = os.path.join(RAIZ, 'pruebas'); armar.main(base_cmp); armar.PORT = viejo_port
+    subprocess.run([sys.executable, os.path.join(RAIZ, 'tools', 'hacer_capa.py'), base_cmp, nuevo, '9.9', bpr,
+                    '--notas', 'prueba', '--app-min', '0.1'], check=True)
     fallos = 0
     for n in nombres or TODAS:
         if n == 'sin_juego':   # sin pck del juego: tiene que salir la pantalla que lo pide, sin colgarse
@@ -35,7 +53,8 @@ def main(orig, nombres):
             print(('PRUEBA OK ' if ok else 'PRUEBA FALLA ') + n)
             fallos += 0 if ok else 1
             continue
-        r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--', '--prueba=' + n, '--juego=' + juego],
+        extra = ['--actualizador=' + bpr, '--no-reiniciar'] if n.startswith('actualizador') else []
+        r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--', '--prueba=' + n, '--juego=' + juego] + extra,
                            capture_output=True, text=True, timeout=900, cwd=os.path.dirname(salida))
         lineas = [l for l in r.stdout.splitlines() if l.startswith('PRUEBA') or 'SCRIPT ERROR' in l or l.startswith('salas')]
         errores = [l for l in (r.stdout + r.stderr).splitlines() if 'SCRIPT ERROR' in l or 'Parse Error' in l]

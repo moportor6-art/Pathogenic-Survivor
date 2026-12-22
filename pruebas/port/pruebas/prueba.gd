@@ -133,3 +133,37 @@ func _apuntar() -> void:
 	if v.x < -0.3: Input.action_press(&"aim_left", -v.x)
 	if v.y > 0.3: Input.action_press(&"aim_down", v.y)
 	if v.y < -0.3: Input.action_press(&"aim_up", -v.y)
+
+
+## Actualizador 1/2: lee el manifiesto de prueba, baja la capa 9.9 y la deja en user://capas (sin reiniciar).
+func _p_actualizador_1() -> String:
+	DirAccess.remove_absolute(PortActualizador.CAPA)
+	DirAccess.remove_absolute(PortActualizador.INFO)
+	await _menu_listo()
+	var t := 0.0
+	while PortActualizador._manifiesto.is_empty() and t < 20.0:
+		await _esperar(0.25); t += 0.25
+	if str(PortActualizador._manifiesto.get("latest", "")) != "9.9":
+		return "no leyó el manifiesto de prueba"
+	if not PortActualizador._panel or not PortActualizador._panel.visible:
+		return "no ofreció la actualización"
+	if not await PortActualizador.actualizar():
+		return "falló la descarga de la capa"
+	if not FileAccess.file_exists(PortActualizador.CAPA):
+		return "no guardó la capa"
+	return ""
+
+
+## Actualizador 2/2: al arrancar de nuevo, el motor monta la capa encima de todo.
+func _p_actualizador_2() -> String:
+	await _menu_listo()
+	var res := ""
+	if ProjectSettings.get_setting("port/capa/montada", "") == "":
+		res = "el motor no montó la capa"
+	elif FileAccess.get_file_as_string("res://port/prueba_capa.txt").strip_edges() != "capa 9.9":
+		res = "el archivo de la capa no reemplazó al del port"
+	elif PortActualizador.version_actual() != "9.9":
+		res = "la versión no es la de la capa (%s)" % PortActualizador.version_actual()
+	DirAccess.remove_absolute(PortActualizador.CAPA)
+	DirAccess.remove_absolute(PortActualizador.INFO)
+	return res

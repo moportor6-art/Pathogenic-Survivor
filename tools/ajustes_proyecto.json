@@ -5,5 +5,8 @@
   "application/run/main_scene": "uid://xr5diapanqm4",
   "autoload/Steam": "*res://port/stubs/steam.gd",
   "port/juego/rutas": "{exe}/pathogenic.pck;{exe}/Pathogenic/pathogenic.pck;{user}/juego/pathogenic.pck;C:/Program Files (x86)/Steam/steamapps/common/Pathogenic/pathogenic.pck;D:/SteamLibrary/steamapps/common/Pathogenic/pathogenic.pck;E:/SteamLibrary/steamapps/common/Pathogenic/pathogenic.pck;{home}/.steam/steam/steamapps/common/Pathogenic/pathogenic.pck;{home}/.local/share/Steam/steamapps/common/Pathogenic/pathogenic.pck",
-  "autoload/PortCarga": "*res://port/carga.gd"
+  "autoload/PortCarga": "*res://port/carga.gd",
+  "port/version": "0.1",
+  "port/capa/ruta": "{user}/capas/capa.pck",
+  "autoload/PortActualizador": "*res://port/actualizador.gd"
 }

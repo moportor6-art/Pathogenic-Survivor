@@ -1,0 +1,174 @@
+extends CanvasLayer
+## Actualizador del port (como el de Hytale Survivor): en el menú lee manifest.json de la rama builds y, si hay
+## versión nueva, baja la capa (un pck con todo lo que cambió desde la app base), la guarda en user://capas y
+## reinicia. El motor del port monta esa capa encima de todo al arrancar (port/capa/ruta).
+## manifest.json: {latest, app_min, app_url{android,windows}, notes, layers{ver:{android|windows:{file,size,md5}}}}
+
+const URL_BASE := "https://raw.githubusercontent.com/moportor6-art/Pathogenic-Survivor/builds/"
+const CAPA := "user://capas/capa.pck"
+const INFO := "user://capas/capa.json"
+
+var _http: HTTPRequest
+var _panel: PanelContainer
+var _texto: Label
+var _botones: HBoxContainer
+var _manifiesto := {}
+var _revisado := false
+
+
+static func version_app() -> String:
+	return str(ProjectSettings.get_setting("port/version", "0.0"))
+
+
+## Versión con la que corre el juego: la de la capa montada si hay, si no la de la app.
+static func version_actual() -> String:
+	if ProjectSettings.get_setting("port/capa/montada", "") != "" and FileAccess.file_exists(INFO):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(INFO))
+		if d is Dictionary and d.has("version"):
+			return str(d.version)
+	return version_app()
+
+
+static func compara(a: String, b: String) -> int:
+	var x := a.split("."); var y := b.split(".")
+	for i in maxi(x.size(), y.size()):
+		var u := int(x[i]) if i < x.size() else 0
+		var v := int(y[i]) if i < y.size() else 0
+		if u != v:
+			return 1 if u > v else -1
+	return 0
+
+
+static func plataforma() -> String:
+	return "android" if OS.get_name() == "Android" else "windows"
+
+
+func _ready() -> void:
+	layer = 120
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_http = HTTPRequest.new()
+	_http.use_threads = true
+	add_child(_http)
+	get_tree().scene_changed.connect(_al_cambiar_escena)
+	print("Port: versión ", version_actual(), " (app ", version_app(), ")")
+	# el menú es la escena de arranque (no emite scene_changed): se mira también al empezar
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_al_cambiar_escena()
+
+
+func _al_cambiar_escena() -> void:
+	var e := get_tree().current_scene
+	if not _revisado and e != null and e.scene_file_path.ends_with("main_menu.tscn"):
+		_revisado = true
+		revisar()
+
+
+func _url(nombre: String) -> String:
+	var base := URL_BASE
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--actualizador="):  # pruebas: carpeta local con manifest.json y capas
+			base = a.substr(15).trim_suffix("/") + "/"
+	return base + nombre
+
+
+## Baja (o lee, si es una carpeta local) un archivo. Devuelve los bytes o vacío.
+func _bajar(nombre: String, destino := "") -> PackedByteArray:
+	var u := _url(nombre)
+	if not u.begins_with("http"):
+		var b := FileAccess.get_file_as_bytes(u)
+		if destino != "" and b.size():
+			FileAccess.open(destino, FileAccess.WRITE).store_buffer(b)
+		return b
+	_http.download_file = destino
+	if _http.request(u + "?t=%d" % Time.get_unix_time_from_system()) != OK:
+		return PackedByteArray()
+	var r: Array = await _http.request_completed
+	_http.download_file = ""
+	if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] != 200:
+		return PackedByteArray()
+	return FileAccess.get_file_as_bytes(destino) if destino != "" else r[3]
+
+
+func revisar() -> void:
+	var b := await _bajar("manifest.json")
+	var m = JSON.parse_string(b.get_string_from_utf8()) if b.size() else null
+	if not (m is Dictionary) or not m.has("latest"):
+		print("Port: sin conexión con el actualizador")
+		return
+	_manifiesto = m
+	var ultima := str(m.latest)
+	if compara(ultima, version_actual()) <= 0:
+		print("Port: al día (", version_actual(), ")")
+		return
+	if compara(str(m.get("app_min", "0")), version_app()) > 0:
+		var url := str(m.get("app_url", {}).get(plataforma(), ""))
+		_mostrar("Hay una versión nueva (%s) que necesita la app completa nueva.\n%s" % [ultima, url], [["Cerrar", _cerrar]])
+		return
+	var capa = m.get("layers", {}).get(ultima, {}).get(plataforma(), {})
+	if not (capa is Dictionary) or not capa.has("file"):
+		return
+	_mostrar("Pathogenic Survivor %s\n%s\n\nDescarga: %.1f MB" % [ultima, str(m.get("notes", "")), float(capa.get("size", 0)) / 1048576.0],
+		[["Actualizar", actualizar], ["Luego", _cerrar]])
+
+
+## Baja la capa de la última versión, comprueba su md5, la guarda y reinicia el juego.
+func actualizar() -> bool:
+	var ultima := str(_manifiesto.latest)
+	var capa: Dictionary = _manifiesto.layers[ultima][plataforma()]
+	_mostrar("Descargando %s…" % ultima, [])
+	DirAccess.make_dir_recursive_absolute("user://capas")
+	var tmp := CAPA + ".parte"
+	var b := await _bajar(str(capa.file), tmp)
+	if b.is_empty() or (capa.has("md5") and FileAccess.get_md5(tmp) != str(capa.md5)):
+		DirAccess.remove_absolute(tmp)
+		_mostrar("No se pudo descargar la actualización. Prueba más tarde.", [["Cerrar", _cerrar]])
+		return false
+	DirAccess.rename_absolute(tmp, CAPA)
+	var f := FileAccess.open(INFO, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": ultima, "app": version_app()}))
+	f.close()
+	print("Port: capa ", ultima, " instalada")
+	if not "--no-reiniciar" in OS.get_cmdline_user_args():
+		_mostrar("Actualizado a %s. Reiniciando…" % ultima, [])
+		await get_tree().create_timer(1.0).timeout
+		OS.set_restart_on_exit(true, OS.get_cmdline_args())
+		get_tree().quit()
+	return true
+
+
+func _mostrar(texto: String, botones: Array) -> void:
+	if _panel == null:
+		_panel = PanelContainer.new()
+		_panel.set_anchors_preset(Control.PRESET_CENTER)
+		_panel.custom_minimum_size = Vector2(620, 0)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 18)
+		_texto = Label.new()
+		_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_botones = HBoxContainer.new()
+		_botones.alignment = BoxContainer.ALIGNMENT_CENTER
+		_botones.add_theme_constant_override("separation", 24)
+		v.add_child(_texto); v.add_child(_botones)
+		var m := MarginContainer.new()
+		for lado in ["left", "right", "top", "bottom"]:
+			m.add_theme_constant_override("margin_" + lado, 28)
+		m.add_child(v); _panel.add_child(m); add_child(_panel)
+	_panel.show()
+	_texto.text = texto
+	for c in _botones.get_children():
+		c.queue_free()
+	for par in botones:
+		var bt := Button.new()
+		bt.text = par[0]
+		bt.custom_minimum_size = Vector2(200, 64)  # cómodo con el dedo
+		bt.pressed.connect(par[1])
+		_botones.add_child(bt)
+	_panel.reset_size()
+	_panel.position = (_panel.get_viewport_rect().size - _panel.size) / 2.0
+
+
+func _cerrar() -> void:
+	if _panel:
+		_panel.hide()
