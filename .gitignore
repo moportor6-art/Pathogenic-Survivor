@@ -7,4 +7,5 @@ extraido/
 *.rar
 # Compilados
 build/
-.godot/
+/.godot/
+__pycache__/
