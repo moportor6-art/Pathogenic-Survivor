@@ -8,7 +8,7 @@ import armar, generar
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get('GODOT', '/home/claude/godot47/godot/bin/godot.linuxbsd.editor.x86_64.llvm')
-TODAS = ['arranque', 'partida']
+TODAS = ['arranque', 'partida', 'sin_juego']
 
 def main(orig, nombres):
     # pck de pruebas: el del port + pruebas/port + autoload PruebaPort
@@ -20,14 +20,22 @@ def main(orig, nombres):
         generar.main(orig, sin_videos=True)
     finally:
         open(aj, 'w').write(original)
-    salida = os.path.join(RAIZ, 'build', 'pruebas', 'pathogenic.pck')
-    extra = os.path.join(RAIZ, 'pruebas')
-    armar.PORT_EXTRA = extra
-    armar.main(orig, salida)
+    salida = os.path.join(RAIZ, 'build', 'pruebas', 'port.pck')
+    armar.PORT_EXTRA = os.path.join(RAIZ, 'pruebas')
+    armar.main(salida)
+    juego = os.path.join(RAIZ, 'build', 'pruebas', 'pathogenic.pck')
+    if not os.path.exists(juego): os.symlink(os.path.abspath(orig), juego)
     generar.main(orig, sin_videos=True)  # deja generado/ como el del port normal
     fallos = 0
     for n in nombres or TODAS:
-        r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--', '--prueba=' + n],
+        if n == 'sin_juego':   # sin pck del juego: tiene que salir la pantalla que lo pide, sin colgarse
+            r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--quit-after', '300', '--', '--juego=/no/existe.pck'],
+                               capture_output=True, text=True, timeout=300, cwd='/')
+            ok = 'PORT FALTA JUEGO' in r.stdout
+            print(('PRUEBA OK ' if ok else 'PRUEBA FALLA ') + n)
+            fallos += 0 if ok else 1
+            continue
+        r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--', '--prueba=' + n, '--juego=' + juego],
                            capture_output=True, text=True, timeout=900, cwd=os.path.dirname(salida))
         lineas = [l for l in r.stdout.splitlines() if l.startswith('PRUEBA') or 'SCRIPT ERROR' in l or l.startswith('salas')]
         errores = [l for l in (r.stdout + r.stderr).splitlines() if 'SCRIPT ERROR' in l or 'Parse Error' in l]

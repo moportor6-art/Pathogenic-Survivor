@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Genera desde tu pck lo que el port necesita derivar del original (va a build/generado, nunca al repo):
-- gfx/videos/*.ogv: los videos .mp4 pasados a Theora (720p) para el VideoPlayback del port.
+- gfx/videos/*.ogv: los videos .mp4 pasados a Theora (720p; la intro, 480p) para el VideoPlayback del port.
 - .godot/global_script_class_cache.cfg: la lista de clases del original más las clases nuevas de port/.
 - project.binary: los ajustes del original con los cambios de tools/ajustes_proyecto.json.
 Uso: generar.py <pathogenic.pck original> [--sin-videos]"""
@@ -42,7 +42,9 @@ def _cadena(txt):
     b = txt.encode(); return struct.pack('<II', 4, len(b)) + b + b'\0' * ((4 - len(b) % 4) % 4)
 
 def proyecto(f, ents):
-    ajustes = {k: v for k, v in json.load(open(os.path.join(RAIZ, 'tools', 'ajustes_proyecto.json'))).items() if not k.startswith('_nota')}
+    todo = json.load(open(os.path.join(RAIZ, 'tools', 'ajustes_proyecto.json')))
+    primero = todo.get('_primero', [])
+    ajustes = {k: v for k, v in todo.items() if k not in ('_nota', '_primero')}
     d = leer_archivo(f, ents['project.binary'])
     assert d[:4] == b'ECFG'
     n, = struct.unpack('<I', d[4:8]); p = 8; pares = []
@@ -53,6 +55,7 @@ def proyecto(f, ents):
     claves = {k.decode(): i for i, (k, _) in enumerate(pares)}
     for k, v in ajustes.items():
         if k in claves: pares[claves[k]][1] = _cadena(v)
+        elif k in primero: pares.insert(0, [k.encode(), _cadena(v)])
         else: pares.append([k.encode(), _cadena(v)])
     out = b'ECFG' + struct.pack('<I', len(pares))
     for k, v in pares: out += struct.pack('<I', len(k)) + k + struct.pack('<I', len(v)) + v
@@ -69,8 +72,10 @@ def videos(f, ents):
         with tempfile.NamedTemporaryFile(suffix='.mp4') as t:
             t.write(leer_archivo(f, ent)); t.flush()
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', t.name, '-vf', "scale='min(1280,iw)':-2",
-                            '-c:v', 'libtheora', '-q:v', '6', '-c:a', 'libvorbis', '-q:a', '4', dst + '.tmp.ogv'], check=True)
+            # la intro del menú dura 6 min: más ligera para que port.pck no pase de ~60 MB
+            ancho, q = ('854', '4') if ruta.endswith('intro.mp4') else ('1280', '6')
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', t.name, '-vf', f"scale='min({ancho},iw)':-2",
+                            '-c:v', 'libtheora', '-q:v', q, '-c:a', 'libvorbis', '-q:a', '3' if q == '4' else '4', dst + '.tmp.ogv'], check=True)
             os.replace(dst + '.tmp.ogv', dst)
         print('video', dst)
 
@@ -79,6 +84,7 @@ def main(orig, sin_videos=False):
     ents = {e[0]: e for e in lista}
     cache_clases(f, ents)
     proyecto(f, ents)
+    escribir('.godot/uid_cache.bin', leer_archivo(f, ents['.godot/uid_cache.bin']))
     if not sin_videos: videos(f, ents)
     print('generado en', GEN)
 

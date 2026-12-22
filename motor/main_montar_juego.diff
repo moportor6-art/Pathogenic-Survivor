@@ -1,0 +1,46 @@
+diff --git a/main/main.cpp b/main/main.cpp
+index 2fc62fd..36f79ed 100644
+--- a/main/main.cpp
++++ b/main/main.cpp
+@@ -2108,6 +2108,41 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
+ #ifdef TOOLS_ENABLED
+ 		found_project = true;
+ #endif
++		// Pathogenic Survivor: monta debajo el pck del juego del usuario (lo del port tiene prioridad).
++		{
++			String rutas = GLOBAL_GET("port/juego/rutas");
++			Vector<String> lista;
++			for (const String &a : user_args) {
++				if (a.begins_with("--juego=")) {
++					lista.push_back(a.substr(8));
++				}
++			}
++			for (const String &r : rutas.split(";", false)) {
++				lista.push_back(r);
++			}
++			String exe_dir = OS::get_singleton()->get_executable_path().get_base_dir();
++			bool montado = lista.is_empty(); // sin rutas: no es un port, no se toca nada
++			for (String r : lista) {
++				r = r.replace("{exe}", exe_dir).replace("{user}", OS::get_singleton()->get_user_data_dir()).replace("{home}", OS::get_singleton()->get_environment("HOME"));
++				if (FileAccess::exists(r) && PackedData::get_singleton()->add_pack(r, false, 0) == OK) {
++					globals->set_setting("port/juego/montado", r);
++					print_verbose("Port: juego montado desde " + r);
++					montado = true;
++					break;
++				}
++			}
++			if (!montado) {
++				// Sin el juego solo puede abrirse la pantalla que lo pide (y sin los autoloads del juego).
++				globals->set_setting("application/run/main_scene", "res://port/falta_juego.tscn");
++				List<PropertyInfo> props;
++				globals->get_property_list(&props);
++				for (const PropertyInfo &pi : props) {
++					if (pi.name.begins_with("autoload/")) {
++						globals->clear(pi.name);
++					}
++				}
++			}
++		}
+ 	} else {
+ #ifdef TOOLS_ENABLED
+ 		editor = false;

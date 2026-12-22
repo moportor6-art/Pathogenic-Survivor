@@ -1,6 +1,9 @@
 {
-  "_nota": "Cambios del port sobre project.binary del original (texto = String de Godot). Las claves nuevas van al final (autoloads después de los del juego).",
+  "_nota": "Cambios del port sobre project.binary del original (texto = String de Godot). port/juego/rutas: dónde busca el motor del port tu pathogenic.pck ({exe} carpeta del ejecutable, {user} datos del juego, {home} tu carpeta); --juego=<ruta> va primero.",
+  "_primero": [],
   "_custom_features": "",
   "application/run/main_scene": "uid://xr5diapanqm4",
-  "autoload/Steam": "*res://port/stubs/steam.gd"
+  "autoload/Steam": "*res://port/stubs/steam.gd",
+  "port/juego/rutas": "{exe}/pathogenic.pck;{exe}/Pathogenic/pathogenic.pck;{user}/juego/pathogenic.pck;C:/Program Files (x86)/Steam/steamapps/common/Pathogenic/pathogenic.pck;D:/SteamLibrary/steamapps/common/Pathogenic/pathogenic.pck;E:/SteamLibrary/steamapps/common/Pathogenic/pathogenic.pck;{home}/.steam/steam/steamapps/common/Pathogenic/pathogenic.pck;{home}/.local/share/Steam/steamapps/common/Pathogenic/pathogenic.pck",
+  "autoload/PortCarga": "*res://port/carga.gd"
 }

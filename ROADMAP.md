@@ -5,7 +5,7 @@ con táctil, mando y teclado/ratón; cada versión trae sus pruebas y se publica
 
 | Versión | Contenido | Estado |
 |---|---|---|
-| 0.1 | **Base.** Godot 4.7 compilado (editor sin ventana + plantillas Windows/Android). Proyecto reconstruido desde tu pck. Sustitutos sin Steam/Sentry/MCP (plataforma `local`: logros, nube y tablas en local). El Clásico arranca y se juega igual que el original en Windows. Pruebas de arranque y de una partida con bot. | Pendiente |
+| 0.1 | **Base.** Godot 4.7 compilado (editor sin ventana + plantillas Windows/Android). Proyecto reconstruido desde tu pck. Sustitutos sin Steam/Sentry/MCP (plataforma `local`: logros, nube y tablas en local). El Clásico arranca y se juega igual que el original en Windows. Pruebas de arranque y de una partida con bot. | Hecha |
 | 0.2 | **Android.** APK arm64, LimboAI y SmartShape2D para Android, GoZen cambiado por video nativo. Controles táctiles twin-stick (2 joysticks, carga/disparo, botones de organelo) y editor de organelos táctil. Interfaz escalada a móvil. Ajustes gráficos (desenfoque, partículas, luces). Actualizador por capas (rama `builds`) y entrada en el Port Launcher. | Pendiente |
 | 0.3 | **Supervivencia: núcleo.** Nuevo modo en el menú. Arena abierta de Piel hecha con sus fondos y paredes. Oleadas continuas con los enemigos del órgano, reloj de 20 min, minijefes a los 5/10/15 y jefe final. ADN como experiencia. | Pendiente |
 | 0.4 | **Supervivencia: progresión.** Al subir de nivel eliges organelo (se injerta en los slots como en el original), mutación o mejora de organelo. Evoluciones por nivel. Apuntado automático opcional para el táctil. Cofres de los jefes. | Pendiente |
