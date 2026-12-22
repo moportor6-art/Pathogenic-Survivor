@@ -1,0 +1,10 @@
+# Archivos originales del juego: nunca al repo
+original/
+extraido/
+*.pck
+*.exe
+*.dll
+*.rar
+# Compilados
+build/
+.godot/
