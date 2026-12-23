@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.18.0
+- Menú coherente con Pathogenic: «Modo» y «Survivor» van dentro de la lista original; «Actualizar», en la esquina de enlaces.
+- Paneles, avisos y HUD del port usan el tema, la fuente y los botones del juego.
+
 ## 0.17.2
 - La búsqueda de actualización ya no se queda colgada si la red falla.
 

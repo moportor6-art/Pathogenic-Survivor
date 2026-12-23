@@ -4,6 +4,9 @@ extends CanvasLayer
 const Meta := preload("res://port/survivor/meta.gd")
 
 var s: Node                  # el modo survivor
+var _tema: Theme             # el del menú de Pathogenic: lo del port se ve como el juego
+var _lista: Node             # MainButtons del menú principal, con nuestros botones dentro
+var _desde_super := false    # genes, logros y ajustes abiertos desde «Supervivencia»
 var _barra: HBoxContainer
 var _hud: Control
 var _aviso: Label
@@ -18,6 +21,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	if ResourceLoader.exists("res://scn/ui/pause_theme.tres"):
+		_tema = load("res://scn/ui/pause_theme.tres")
 	_hud = Control.new()
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -47,22 +52,27 @@ func _ready() -> void:
 	_panel.visible = false
 	add_child(_panel)
 	var marco := PanelContainer.new()
-	var estilo := StyleBoxFlat.new()
+	var estilo := StyleBoxFlat.new()  # solo si no está el tema del juego
 	estilo.bg_color = Color(0.05, 0.02, 0.07, 0.95)
 	estilo.border_color = Color("8a4fbf")
 	estilo.set_border_width_all(4)
 	estilo.set_corner_radius_all(20)
 	estilo.set_content_margin_all(28)
-	marco.add_theme_stylebox_override("panel", estilo)
+	if _tema == null:
+		marco.add_theme_stylebox_override("panel", estilo)
 	_panel.add_child(marco)
 	_caja = VBoxContainer.new()
 	_caja.add_theme_constant_override("separation", 12)
 	marco.add_child(_caja)
+	for c in [_hud, _aviso, _barra, _panel]:
+		c.theme = _tema
 	pintar_barra()
 
 
 func _boton(texto: String, accion: Callable, tam := 30) -> Button:
 	var b := Button.new()
+	if ResourceLoader.exists("res://scn/ui/p_button.gd"):  # el botón del juego: sonido y foco
+		b.set_script(load("res://scn/ui/p_button.gd"))
 	b.text = texto
 	b.add_theme_font_size_override("font_size", tam)
 	b.custom_minimum_size = Vector2(0, 70)
@@ -90,6 +100,7 @@ func pintar_barra() -> void:
 		_barra.add_child(_boton("Genes: %d" % m.genes(), panel_genes))
 		_barra.add_child(_boton("Logros", panel_logros))
 	_barra.add_child(_boton("Ajustes", panel_ajustes))
+	_pintar_menu()
 
 
 func _girar(clave: String, total: int) -> void:
@@ -98,8 +109,60 @@ func _girar(clave: String, total: int) -> void:
 	pintar_barra()
 
 
+## En el menú principal los botones van dentro de la lista del juego; en las demás pantallas, la barra.
 func menu_visible(v: bool) -> void:
-	_barra.visible = v and not _panel.visible
+	var dentro := v and _meter_en_menu()
+	_barra.visible = v and not dentro and not _panel.visible
+
+
+func _meter_en_menu() -> bool:
+	var e := get_tree().current_scene
+	if e == null or not e.scene_file_path.ends_with("main_menu.tscn"):
+		return false
+	if is_instance_valid(_lista) and e.is_ancestor_of(_lista):
+		return true
+	_lista = e.find_child("MainButtons", true, false)
+	if _lista == null:
+		return false
+	var jugar := _lista.get_node_or_null("PlayButton")
+	var pos: int = jugar.get_index() + 1 if jugar else 0
+	for par in [["PortModo", s.cambiar_modo], ["PortSupervivencia", panel_supervivencia]]:
+		var b := _boton("", par[1])
+		b.remove_theme_font_size_override("font_size")  # el mismo tamaño que los del juego
+		b.custom_minimum_size = Vector2.ZERO
+		b.name = par[0]
+		_lista.add_child(b)
+		_lista.move_child(b, pos)
+		pos += 1
+	_pintar_menu()
+	return true
+
+
+func _pintar_menu() -> void:
+	if not is_instance_valid(_lista):
+		return
+	var modo := _lista.get_node_or_null("PortModo")
+	if modo:
+		modo.text = "Modo: Survivor" if s.modo else "Modo: Clásico"
+		_lista.get_node("PortSupervivencia").text = "Survivor"
+		_lista.get_node("PortSupervivencia").visible = s.modo
+
+
+func panel_supervivencia() -> void:
+	_abrir("SURVIVOR")
+	_desde_super = true
+	_caja.add_child(_boton(Meta.DIFICULTADES[s.dificultad][0], func():
+		_girar("dificultad", Meta.DIFICULTADES.size())
+		panel_supervivencia()))
+	_caja.add_child(_boton("Arena: " + Meta.ARENAS[s.arena][0], func():
+		_girar("arena", Meta.ARENAS.size())
+		panel_supervivencia()))
+	_caja.add_child(_boton("Genes: %d" % s.meta.genes(), panel_genes))
+	_caja.add_child(_boton("Logros", panel_logros))
+	_caja.add_child(_boton("Ajustes", panel_ajustes))
+	_caja.add_child(_boton("Volver", func():
+		_desde_super = false
+		_volver()))
 
 
 func cerrar_panel() -> void:
@@ -110,7 +173,8 @@ func _abrir(titulo: String) -> void:
 	for c in _caja.get_children():
 		_caja.remove_child(c)
 		c.queue_free()
-	_caja.add_child(_texto(titulo, 46))
+	_caja.add_child(_texto(titulo, 56))
+	_caja.add_child(HSeparator.new())
 	_panel.visible = true
 	_barra.visible = false
 
@@ -118,6 +182,8 @@ func _abrir(titulo: String) -> void:
 func _volver() -> void:
 	_panel.visible = false
 	pintar_barra()
+	if _desde_super:
+		panel_supervivencia()
 
 
 func panel_genes() -> void:
@@ -170,6 +236,7 @@ func panel_ajustes() -> void:
 
 ## Panel de final: botones = [[texto, Callable], …]
 func panel_final(titulo: String, lineas: Array, botones: Array) -> void:
+	_desde_super = false
 	_abrir(titulo)
 	for l in lineas:
 		_caja.add_child(_texto(l))
@@ -202,7 +269,7 @@ func hud_visible(v: bool) -> void:
 
 
 func _escribir(p: Vector2, texto: String, tam: int, color := Color.WHITE, ancho := -1.0) -> void:
-	var f := ThemeDB.fallback_font
+	var f: Font = _tema.default_font if _tema else ThemeDB.fallback_font
 	var alin := HORIZONTAL_ALIGNMENT_CENTER if ancho > 0.0 else HORIZONTAL_ALIGNMENT_LEFT
 	_hud.draw_string_outline(f, p, texto, alin, ancho, tam, 8, Color.BLACK)
 	_hud.draw_string(f, p, texto, alin, ancho, tam, color)

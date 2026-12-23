@@ -14,7 +14,8 @@ var _texto: Label
 var _botones: HBoxContainer
 var _manifiesto := {}
 var _revisado := false
-var _boton: Button          # «Buscar actualización», siempre a la vista en el menú principal
+var _boton: Button          # «Actualizar», flotante: solo si no está la lista de enlaces del menú
+var _del_menu: Button       # el mismo, dentro del menú del juego
 
 
 static func version_app() -> String:
@@ -83,8 +84,28 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _boton:
 		var e := get_tree().current_scene
-		_boton.visible = e != null and e.scene_file_path.ends_with("main_menu.tscn") \
+		var en_menu := e != null and e.scene_file_path.ends_with("main_menu.tscn")
+		if en_menu:
+			_meter_en_menu(e)
+		_boton.visible = en_menu and not (is_instance_valid(_del_menu) and e.is_ancestor_of(_del_menu)) \
 				and (_panel == null or not _panel.visible)
+
+
+## Dentro de la esquina de enlaces del menú original, con el botón y el tema del juego.
+func _meter_en_menu(e: Node) -> void:
+	if is_instance_valid(_del_menu) and e.is_ancestor_of(_del_menu):
+		return
+	var enlaces := e.find_child("Links", true, false)
+	if enlaces == null or not ResourceLoader.exists("res://scn/ui/p_button.gd"):
+		return
+	_del_menu = Button.new()
+	_del_menu.set_script(load("res://scn/ui/p_button.gd"))
+	_del_menu.name = "PortActualizar"
+	_del_menu.text = "Actualizar  v" + version_actual()
+	_del_menu.custom_minimum_size = Vector2(0, 70)
+	_del_menu.pressed.connect(revisar.bind(true))
+	enlaces.add_child(_del_menu)
+	enlaces.move_child(_del_menu, 0)
 
 
 func _al_cambiar_escena() -> void:
@@ -179,6 +200,8 @@ func actualizar() -> bool:
 func _mostrar(texto: String, botones: Array) -> void:
 	if _panel == null:
 		_panel = PanelContainer.new()
+		if ResourceLoader.exists("res://scn/ui/pause_theme.tres"):
+			_panel.theme = load("res://scn/ui/pause_theme.tres")
 		_panel.set_anchors_preset(Control.PRESET_CENTER)
 		_panel.custom_minimum_size = Vector2(620, 0)
 		var v := VBoxContainer.new()
@@ -200,6 +223,8 @@ func _mostrar(texto: String, botones: Array) -> void:
 		c.queue_free()
 	for par in botones:
 		var bt := Button.new()
+		if ResourceLoader.exists("res://scn/ui/p_button.gd"):
+			bt.set_script(load("res://scn/ui/p_button.gd"))
 		bt.text = par[0]
 		bt.custom_minimum_size = Vector2(200, 64)  # cómodo con el dedo
 		bt.pressed.connect(par[1])

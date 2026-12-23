@@ -238,8 +238,19 @@ func _p_survivor() -> String:
 		return "no se pudo comprar un gen"
 	s.ui.panel_logros()
 	s.ui.panel_ajustes()
+	s.ui.panel_supervivencia()
 	s.ui.cerrar_panel()
 	s.ui.pintar_barra()
+	await _esperar(1.0)
+	var menu := get_tree().current_scene
+	for n in ["PortModo", "PortSupervivencia", "PortActualizar"]:
+		var b = menu.find_child(n, true, false)
+		if b == null or not b.is_visible_in_tree():
+			return "no está en el menú del juego: " + n
+	if menu.find_child("MainButtons", true, false).get_global_rect().position.y < 0:
+		return "la lista del menú no cabe en la pantalla"
+	if s.ui._barra.visible:
+		return "la barra vieja sigue en el menú principal"
 	return ""
 
 
