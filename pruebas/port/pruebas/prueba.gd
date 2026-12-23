@@ -24,7 +24,9 @@ func _ready() -> void:
 
 
 func _correr() -> void:
-	var res: String = await call("_p_" + _nombre)
+	var res = await call("_p_" + _nombre)
+	if res == null:
+		res = "la prueba se cortó (error de script)"
 	if res == "":
 		print("PRUEBA OK ", _nombre)
 		get_tree().quit(0)
@@ -110,6 +112,62 @@ func _p_partida() -> String:
 	if _muertes < 10:
 		return "solo mató %d enemigos" % _muertes
 	return ""
+
+
+## Controles táctiles: con toques simulados el parásito se mueve y apunta como con un mando.
+func _p_tactil() -> String:
+	await _menu_listo()
+	if not PortTactil.activo:
+		return "los controles táctiles no se activaron con --tactil"
+	G.selected_parasite = G.ParasiteType.GREEN
+	G.skip_bodymap_anim = true
+	RunSaveManager.is_loading_run = false
+	G.reset()
+	G.god_mode = true
+	G.rng_seed = "PRUEBA02"
+	get_tree().change_scene_to_file("res://scn/main.tscn")
+	await SignalBus.run_started
+	await _esperar(2.0)
+	if not PortTactil.en_partida():
+		return "no se ven en la partida"
+	var t: Vector2 = PortTactil._tam()
+	var inicio: Vector2 = G.player.center_body.global_position
+	_toque(0, Vector2(t.x * 0.2, t.y * 0.7), true)
+	_arrastre(0, Vector2(t.x * 0.2 + 110, t.y * 0.7))
+	_toque(1, Vector2(t.x * 0.7, t.y * 0.6), true)
+	_arrastre(1, Vector2(t.x * 0.7, t.y * 0.6 - 110))
+	await _esperar(0.2)
+	var mover := Input.get_vector(&"left", &"right", &"up", &"down")
+	var apuntar := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
+	await _esperar(1.5)
+	var avance: float = G.player.center_body.global_position.x - inicio.x
+	_toque(0, Vector2.ZERO, false)
+	_toque(1, Vector2.ZERO, false)
+	await _esperar(0.1)
+	print("tactil: mover %s apuntar %s avance %.0f" % [mover, apuntar, avance])
+	if mover.x < 0.7:
+		return "el joystick izquierdo no mueve a la derecha (%s)" % mover
+	if apuntar.y > -0.7:
+		return "el joystick derecho no apunta arriba (%s)" % apuntar
+	if not G.gamepad or G.uses_mouse:
+		return "no pasó a modo mando"
+	if avance < 50:
+		return "el parásito no avanzó (%.0f px)" % avance
+	if Input.get_vector(&"left", &"right", &"up", &"down").length() > 0.01:
+		return "al soltar no se suelta el movimiento"
+	return ""
+
+
+func _toque(i: int, p: Vector2, pulsado: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i; e.position = get_viewport().get_final_transform() * p; e.pressed = pulsado
+	Input.parse_input_event(e)
+
+
+func _arrastre(i: int, p: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i; e.position = get_viewport().get_final_transform() * p
+	Input.parse_input_event(e)
 
 
 ## Apunta al enemigo vivo más cercano con las acciones de apuntado del juego.

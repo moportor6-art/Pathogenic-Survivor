@@ -8,7 +8,7 @@ import armar, generar
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get('GODOT', '/home/claude/godot47/godot/bin/godot.linuxbsd.editor.x86_64.llvm')
-TODAS = ['arranque', 'partida', 'sin_juego', 'actualizador_1', 'actualizador_2']
+TODAS = ['arranque', 'partida', 'tactil', 'sin_juego', 'actualizador_1', 'actualizador_2']
 
 def main(orig, nombres):
     # pck de pruebas: el del port + pruebas/port + autoload PruebaPort
@@ -50,10 +50,22 @@ def main(orig, nombres):
             r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--quit-after', '300', '--', '--juego=/no/existe.pck'],
                                capture_output=True, text=True, timeout=300, cwd='/')
             ok = 'PORT FALTA JUEGO' in r.stdout
+            if ok:   # elegir el pck desde esa pantalla: se copia a user://juego y el siguiente arranque lo monta
+                r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--quit-after', '20000', '--',
+                                    '--juego=/no/existe.pck', '--copiar-juego=' + os.path.realpath(juego), '--no-reiniciar'],
+                                   capture_output=True, text=True, timeout=600, cwd='/')
+                ok = 'PORT JUEGO COPIADO' in r.stdout
+                r2 = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--quit-after', '300'],
+                                    capture_output=True, text=True, timeout=300, cwd='/')
+                ok = ok and 'juego/pathogenic.pck' in r2.stdout
+                copia = os.path.expanduser('~/.local/share/godot/app_userdata/Pathogenic/juego/pathogenic.pck')
+                for l in r2.stdout.splitlines():
+                    if 'juego montado desde' in l: copia = l.split('desde ', 1)[1].strip()
+                if copia.endswith('juego/pathogenic.pck') and os.path.exists(copia): os.remove(copia)
             print(('PRUEBA OK ' if ok else 'PRUEBA FALLA ') + n)
             fallos += 0 if ok else 1
             continue
-        extra = ['--actualizador=' + bpr, '--no-reiniciar'] if n.startswith('actualizador') else []
+        extra = ['--actualizador=' + bpr, '--no-reiniciar'] if n.startswith('actualizador') else (['--tactil'] if n == 'tactil' else [])
         r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--', '--prueba=' + n, '--juego=' + juego] + extra,
                            capture_output=True, text=True, timeout=900, cwd=os.path.dirname(salida))
         lineas = [l for l in r.stdout.splitlines() if l.startswith('PRUEBA') or 'SCRIPT ERROR' in l or l.startswith('salas')]

@@ -8,5 +8,6 @@
   "autoload/PortCarga": "*res://port/carga.gd",
   "port/version": "0.1",
   "port/capa/ruta": "{user}/capas/capa.pck",
-  "autoload/PortActualizador": "*res://port/actualizador.gd"
+  "autoload/PortActualizador": "*res://port/actualizador.gd",
+  "autoload/PortTactil": "*res://port/tactil.gd"
 }
