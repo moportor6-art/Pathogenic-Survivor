@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.17.0 · Supervivencia completa (etapas 0.4 a 0.17)
+- 0.4 Cartas de mejora: 10 pasivas, eliges 1 de 3 cada tanto.
+- 0.5 HUD: barra de 20 min, cuenta atrás al jefe, vida del jefe, mejoras y flechas a cofres y objetos.
+- 0.6 Oleadas especiales: enjambre, cerco y estampida.
+- 0.7 Élites. 0.8 Cofres de élites y jefes. 0.9 Bomba, frío, cura y furia.
+- 0.10 Evoluciones: Necrosis, Frenesí y Biopelícula.
+- 0.11 Resultados y récords. 0.12 Genes permanentes con tienda. 0.13 Normal, Difícil y Pesadilla.
+- 0.14 Sin fin tras ganar. 0.15 Cinco arenas. 0.16 Ocho logros.
+- 0.17 Ajustes: tamaño y opacidad de controles, auto apuntado a jefes primero.
+- Menos enemigos si el aparato baja de 45 FPS; tope de 20 a la vez en Android.
+- Las formaciones no juntan enemigos encima (podía reventar la física y hundir los FPS), con red de seguridad.
+
 ## 0.3.0 · Modo Survivor
 - Botón "Modo: SURVIVOR / CLÁSICO" en el menú principal y en la selección de parásito.
 - Arena cerrada, oleadas que crecen, reloj de 20 min, jefes en el 5, 10 y 15 y jefe final; si lo matas, ganas.

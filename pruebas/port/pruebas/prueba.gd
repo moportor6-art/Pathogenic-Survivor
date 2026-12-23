@@ -114,7 +114,8 @@ func _p_partida() -> String:
 	return ""
 
 
-## Modo survivor: te mete en la arena, salen oleadas, matas solo, subes de nivel y los cuatro jefes aparecen.
+## Modo survivor entero: arena, oleadas, cartas, mutaciones, cofres, objetos, evoluciones, jefes, victoria,
+## sin fin y lo que se guarda.
 func _p_survivor() -> String:
 	await _menu_listo()
 	SignalBus.enemy_died.connect(func(_e): _muertes += 1)
@@ -122,7 +123,6 @@ func _p_survivor() -> String:
 	G.skip_bodymap_anim = true
 	RunSaveManager.is_loading_run = false
 	G.reset()
-	G.god_mode = true
 	G.rng_seed = "PRUEBA01"
 	get_tree().change_scene_to_file("res://scn/main.tscn")
 	await SignalBus.run_started
@@ -138,31 +138,108 @@ func _p_survivor() -> String:
 	G.player.max_hp = 999  # la prueba no juega a esquivar
 	G.player.hp = 999
 	var nivel: int = G.player.level
+	var genes: int = s.meta.genes()
 	var jefes_vistos := {}
+	var cartas := 0
+	var tipos := ["bomba", "hielo", "botiquin", "furia"]
 	var t := 0.0
-	while t < 150.0 and s.en_marcha:
+	var victoria := false
+	while t < 300.0 and s.en_marcha:
 		await _esperar(1.0)
 		t += 1.0
 		for n in G.level_generator.get_children():
 			if n.is_in_group("boss"):
 				jefes_vistos[n.scene_file_path.get_file()] = true
+		if s.mejoras.abierto:
+			cartas += 1
+			s.mejoras.elegir(s.mejoras.opciones(1)[0])
 		if G.editor.active:
 			for b in G.editor.mutation_buttons:
 				if b.is_visible_in_tree():
 					b.pressed.emit()
 					break
 			await _esperar(1.0)
+			G.editor.pending_level_ups = 0
 			if G.editor.active:
 				G.editor.animate_close(true)
+		var pos: Vector2 = G.player.center_body.global_position
+		if int(t) % 7 == 0 and not tipos.is_empty():
+			s._soltar(tipos.pop_back(), pos)
+		if int(t) == 12:
+			s._soltar("cofre", pos, 3)
+			s._oleada_especial(0)
+		if int(t) == 20:  # fuerza una evolución
+			for i in 8:
+				s.mejoras.aplicar("dano")
+			for i in 5:
+				s.mejoras.aplicar("genes")
+			s.mejoras.aplicar("necrosis")
+		if int(t) == 25:
+			s._aparecer_elite()
+		if s._final != null and is_instance_valid(s._final) and not victoria and jefes_vistos.size() >= 4:
+			s._final.die()
+			await _esperar(1.0)
+			victoria = get_tree().paused and s.ui._panel.visible
+			for b in s.ui._caja.get_children():
+				if b is Button and b.text == "Seguir sin fin":
+					b.pressed.emit()
+					break
+			await _esperar(8.0)
+			break
 		if int(t) % 30 == 0:
-			print("survivor: t=%d reloj=%d muertes=%d nivel=%d vivos=%d jefes=%s" % [t, s.tiempo, _muertes, G.player.level, s._vivos.size(), jefes_vistos.keys()])
-	print("survivor: FIN t=%d marcha=%s sala=%s jug=%s muerto=%s escena=%s adn=%s nivel=%d editor=%s sala_actual=%s gotas=%d" % [t, s.en_marcha, is_instance_valid(s.sala), is_instance_valid(G.player), G.player.dead if is_instance_valid(G.player) else null, get_tree().current_scene.scene_file_path, G.player.dna, G.player.level, G.editor.active, G.current_room, G.level_generator.get_children().filter(func(n): return "Dna" in str(n.name) or "dna" in str(n.scene_file_path)).size()])
+			print("survivor: t=%d reloj=%d muertes=%d nivel=%d vivos=%d cartas=%d jefes=%d dna=%s pend=%d editor=%s gotas=%d fps=%d" % [t, s.tiempo, _muertes, G.player.level, s._vivos.size(), cartas, jefes_vistos.size(), G.player.dna, G.editor.pending_level_ups, G.editor.active, G.level_generator.get_children().filter(func(n): return n.get("attract") != null).size(), Engine.get_frames_per_second()])
+	print("survivor: fin t=%d cartas=%d cofres=%d nivel=%d mejoras=%s evo=%s genes=%d" % [t, cartas, s.cofres, G.player.level, s.mejoras.niveles, s.mejoras.evoluciones, s.meta.genes()])
 	if _muertes < 10:
 		return "solo murieron %d enemigos" % _muertes
 	if G.player.level <= nivel:
 		return "no subió de nivel"
+	if cartas < 1:
+		return "no salieron cartas de mejora"
+	if s.cofres < 1:
+		return "no se abrió ningún cofre"
+	if not "necrosis" in s.mejoras.evoluciones:
+		return "no hubo evolución"
 	if jefes_vistos.size() < 4:
 		return "solo salieron %d jefes: %s" % [jefes_vistos.size(), jefes_vistos.keys()]
+	if not victoria:
+		return "matar al jefe final no dio la victoria"
+	if not s.sin_fin or not s.en_marcha:
+		return "no siguió en sin fin"
+	if s.meta.genes() <= genes:
+		return "no se guardaron genes"
+	# morir: panel de resultados
+	s._revivir = 0
+	G.player.hp = 1
+	G.player.armor = 0
+	G.player.invulnerability = 0.0
+	s.mejoras.reiniciar()
+	for i in 10:
+		G.editor.pending_level_ups = 0
+		if G.editor.active:
+			G.editor.animate_close(true)
+			await _esperar(1.0)
+		G.editor.active = false  # una subida de nivel encadenada no debe proteger al jugador en la prueba
+		G.player.invulnerability = 0.0
+		G.player.hp = 1
+		G.player.armor = 0
+		G.player.hit_no_signal(1, G.player.center_body.global_position)
+		if G.player.dead:
+			break
+	print("survivor: DBG muerte dead=%s hp=%s editor=%s pausa=%s marcha=%s dna=%s nivel=%d pend=%d gotas=%d mut=%d" % [G.player.dead, G.player.hp, G.editor.active, get_tree().paused, s.en_marcha, G.player.dna, G.player.level, G.editor.pending_level_ups, G.level_generator.get_children().filter(func(n): return n.get("attract") != null).size(), G.player.mutations.size()])
+	await _esperar(4.0)
+	if s.en_marcha or not s.ui._panel.visible:
+		return "al morir no salió el resultado"
+	# menú: tienda de genes, logros y ajustes se abren
+	get_tree().change_scene_to_file("res://scn/ui/start_menus/main_menu.tscn")
+	await _esperar(3.0)
+	s.meta.poner("genes", 500)
+	s.ui.panel_genes()
+	if not s.meta.comprar("g_vida") or s.meta.nivel_gen("g_vida") < 1:
+		return "no se pudo comprar un gen"
+	s.ui.panel_logros()
+	s.ui.panel_ajustes()
+	s.ui.cerrar_panel()
+	s.ui.pintar_barra()
 	return ""
 
 

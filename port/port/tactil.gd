@@ -27,6 +27,9 @@ var _sticks := {}          # índice de toque -> {lado, centro, pos}
 var _botones_toque := {}   # índice de toque -> acción
 var _dibujo: Control
 var auto_apuntar := true
+var escala := 1.0            # tamaño de los botones
+var opacidad := 1.0
+var jefes_primero := false
 var _auto_activo := false   # las acciones de apuntado las está pulsando el automático
 
 
@@ -108,6 +111,7 @@ func _process(_delta: float) -> void:
 		if not v:
 			_soltar_todo()
 	_dibujo.visible = v
+	_dibujo.modulate.a = opacidad
 	if v:
 		_apuntado_automatico()
 		_dibujo.queue_redraw()
@@ -157,6 +161,8 @@ func _enemigo_cercano() -> Variant:
 		if not cuerpo.get_viewport_rect().has_point(en_pantalla):
 			continue
 		var dd := desde.distance_squared_to(p)
+		if jefes_primero and e.is_in_group(&"boss"):
+			dd *= 0.001
 		if dd < d:
 			d = dd
 			mejor = p
@@ -196,7 +202,7 @@ func _input(event: InputEvent) -> void:
 func _tocar(i: int, p: Vector2) -> void:
 	_modo_mando()
 	for b in BOTONES:
-		if p.distance_to(_pos_boton(b)) <= b[3] * 1.25:
+		if p.distance_to(_pos_boton(b)) <= b[3] * escala * 1.25:
 			if b[0] == &"port_auto":
 				auto_apuntar = not auto_apuntar
 				return
@@ -278,8 +284,8 @@ func _pintar() -> void:
 	for b in BOTONES:
 		var p := _pos_boton(b)
 		var pulsado: bool = b[0] in _botones_toque.values() or (b[0] == &"port_auto" and auto_apuntar)
-		_dibujo.draw_circle(p, b[3], Color(1, 1, 1, 0.30 if pulsado else 0.14))
-		_dibujo.draw_arc(p, b[3], 0, TAU, 40, c, 3.0)
+		_dibujo.draw_circle(p, b[3] * escala, Color(1, 1, 1, 0.30 if pulsado else 0.14))
+		_dibujo.draw_arc(p, b[3] * escala, 0, TAU, 40, c, 3.0)
 		var tam := 22
 		var w := fuente.get_string_size(b[1], HORIZONTAL_ALIGNMENT_CENTER, -1, tam).x
 		_dibujo.draw_string(fuente, p + Vector2(-w / 2.0, tam * 0.35), b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(1, 1, 1, 0.8))

@@ -1,10 +1,14 @@
 extends Node
 ## Modo Survivor: tras empezar una partida nueva te lleva a una arena cerrada con oleadas sin fin,
-## reloj de 20 minutos, jefes en el 5/10/15 y jefe final. La subida de nivel es la del propio juego:
-## los enemigos sueltan ADN, llega solo hasta ti y al llenar la barra eliges mutación.
+## reloj de 20 minutos, jefes en el 5/10/15 y jefe final. La subida de nivel es la del propio juego
+## (ADN → mutación) y además hay cartas de mejora, cofres, objetos y genes permanentes.
 ## El modo clásico no cambia; se elige con el botón del menú.
 
-const ARENA := "res://scn/environ/rooms/skin/hard/arena.tscn"
+const Meta := preload("res://port/survivor/meta.gd")
+const Mejoras := preload("res://port/survivor/mejoras.gd")
+const Interfaz := preload("res://port/survivor/interfaz.gd")
+const Objeto := preload("res://port/survivor/objeto.gd")
+
 const DURACION := 1200.0
 const JEFES := [
 	[300.0, "segmented_worm_boss", 3.0],
@@ -13,27 +17,48 @@ const JEFES := [
 	[DURACION, "beholder", 2.0],
 ]
 const CADA_CURA := 60.0
+const CADA_ESPECIAL := 90.0
+const CADA_ELITE := 45.0
+const CADA_OBJETO := 35.0
 ## Necesitan paredes o sala propias: fuera de las oleadas.
 const EXCLUIDOS := ["wall_turret", "wall_turret_melee", "wall_spider", "nest", "segmented_worm"]
-const RUTA_CFG := "user://port_survivor.cfg"
+
+var meta := Meta.new()
+var mejoras: CanvasLayer
+var ui: CanvasLayer
 
 var modo := true            # elegido en el menú
+var dificultad := 0
+var arena := 0
 var en_marcha := false
+var sin_fin := false
 var tiempo := 0.0
 var bajas := 0
+var cofres := 0
 var sala: Room
 var ritmo := 1.0            # pruebas: acelera el reloj
 var _espera := 0.0
 var _cura := CADA_CURA
+var _especial := CADA_ESPECIAL
+var _elite := CADA_ELITE
+var _objeto := CADA_OBJETO
+var _regen := 0.0
+var _biofilm := 60.0
+var _furia := 0.0
+var _congelado := 0.0
 var _jefe := 0
+var _proxima_carta := 12
+var _cartas_dadas := 0
+var _revivir := 0
+var _aguante_base := 0.0
 var _reserva: Array = []    # [vida, PackedScene] de menor a mayor
 var _vivos: Array = []
+var _jefes_vivos: Array = []
 var _pendientes := 0        # enemigos con el aviso de aparición en pantalla
 var _final: Node
-var _capa: CanvasLayer
-var _reloj: Label
-var _boton: Button
-var _aviso: Label
+var _objetos: Array = []
+var _tope_factor := 1.0     # baja si el teléfono va justo de FPS
+var _revision_fps := 3.0
 var _serie := 0             # cambia al acabar o reiniciar la partida
 
 
@@ -45,65 +70,38 @@ func _ready() -> void:
 		if a.begins_with("--survivor-ritmo="):
 			ritmo = float(a.substr(17))
 			prueba = false
-	var cfg := ConfigFile.new()
-	if cfg.load(RUTA_CFG) == OK:
-		modo = bool(cfg.get_value("survivor", "modo", true))
+	modo = bool(meta.leer("modo", true))
+	dificultad = clampi(int(meta.leer("dificultad", 0)), 0, Meta.DIFICULTADES.size() - 1)
+	arena = clampi(int(meta.leer("arena", 0)), 0, Meta.ARENAS.size() - 1)
 	if prueba:
 		modo = false  # las demás pruebas son del modo clásico
-	_montar_interfaz()
+	var tactil = get_parent()
+	tactil.escala = float(meta.leer("escala_botones", 1.0))
+	tactil.opacidad = float(meta.leer("opacidad", 1.0))
+	tactil.jefes_primero = bool(meta.leer("jefes_primero", false))
+	mejoras = Mejoras.new()
+	add_child(mejoras)
+	mejoras.elegida.connect(_al_mejorar)
+	ui = Interfaz.new()
+	ui.s = self
+	add_child(ui)
 	SignalBus.fresh_run_started.connect(_al_empezar)
 	SignalBus.enemy_died.connect(_al_morir_enemigo)
+	SignalBus.player_modify_tick.connect(_al_tick_jugador)
+	SignalBus.gun_modify_tick.connect(_al_tick_arma)
 
 
-func _montar_interfaz() -> void:
-	_capa = CanvasLayer.new()
-	_capa.layer = 80
-	add_child(_capa)
-	_reloj = _etiqueta(44, 20.0)
-	_aviso = _etiqueta(56, 230.0)
-	_boton = Button.new()
-	_boton.focus_mode = Control.FOCUS_ALL
-	_boton.add_theme_font_size_override("font_size", 34)
-	_boton.anchor_left = 0.5
-	_boton.anchor_right = 0.5
-	_boton.offset_left = -240
-	_boton.offset_right = 240
-	_boton.offset_top = 16
-	_boton.offset_bottom = 90
-	_boton.pressed.connect(_cambiar_modo)
-	_boton.visible = false
-	_capa.add_child(_boton)
-	_pintar_boton()
-
-
-func _etiqueta(tam: int, y: float) -> Label:
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", tam)
-	l.add_theme_constant_override("outline_size", 10)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.anchor_right = 1.0
-	l.offset_top = y
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.visible = false
-	_capa.add_child(l)
-	return l
-
-
-func _cambiar_modo() -> void:
+func cambiar_modo() -> void:
 	modo = not modo
-	var cfg := ConfigFile.new()
-	cfg.set_value("survivor", "modo", modo)
-	cfg.save(RUTA_CFG)
-	_pintar_boton()
+	meta.poner("modo", modo)
+	ui.pintar_barra()
 
 
-func _pintar_boton() -> void:
-	_boton.text = "Modo: SURVIVOR" if modo else "Modo: CLÁSICO"
-
+# ---------- inicio y fin ----------
 
 func _al_empezar() -> void:
 	_terminar()
+	ui.cerrar_panel()
 	if not modo or G.daily_run or G.selected_challenge or get_tree().get_node_count_in_group(&"tutorial"):
 		return
 	_serie += 1
@@ -112,7 +110,7 @@ func _al_empezar() -> void:
 	G.level_generator.skip_generation = true  # a partir de aquí no se guarda la partida
 	_reserva = _cargar_reserva()
 
-	sala = load(ARENA).instantiate()
+	sala = load(_ruta_arena()).instantiate()
 	var spawns := sala.get_node("Spawns")
 	for c in spawns.get_children():
 		spawns.remove_child(c)
@@ -134,14 +132,42 @@ func _al_empezar() -> void:
 
 	tiempo = 0.0
 	bajas = 0
+	cofres = 0
+	sin_fin = false
 	_jefe = 0
 	_espera = 2.0
 	_cura = CADA_CURA
+	_especial = CADA_ESPECIAL
+	_elite = CADA_ELITE
+	_objeto = CADA_OBJETO
+	_regen = 0.0
+	_biofilm = 60.0
+	_furia = 0.0
+	_congelado = 0.0
+	_proxima_carta = 12
+	_cartas_dadas = 0
+	_revivir = meta.nivel_gen("g_revivir")
+	_aguante_base = G.player.stamina_recharge_rate
 	_pendientes = 0
 	_vivos.clear()
+	_jefes_vivos.clear()
 	_final = null
+	_tope_factor = 1.0
+	mejoras.reiniciar()
+	mejoras.cartas_por_ronda = 3 + meta.nivel_gen("g_cartas")
+	G.player.max_hp += meta.nivel_gen("g_vida")
+	G.player.heal(meta.nivel_gen("g_vida"))
 	en_marcha = true
-	_mostrar_aviso("SOBREVIVE 20 MINUTOS")
+	ui.avisar("SOBREVIVE 20 MINUTOS")
+
+
+func _ruta_arena() -> String:
+	var nombre: String = Meta.ARENAS[arena][1]
+	for carpeta in ["hard", "medium", "easy"]:
+		var ruta := "res://scn/environ/rooms/skin/%s/%s.tscn" % [carpeta, nombre]
+		if ResourceLoader.exists(ruta):
+			return ruta
+	return "res://scn/environ/rooms/skin/hard/arena.tscn"
 
 
 func _cargar_reserva() -> Array:
@@ -163,63 +189,265 @@ func _cargar_reserva() -> Array:
 func _terminar() -> void:
 	_serie += 1
 	en_marcha = false
-	_reloj.visible = false
-	_aviso.visible = false
+	if ui:
+		ui.hud_visible(false)
+		ui.ocultar_aviso()
+	if mejoras and mejoras.abierto:
+		mejoras.reiniciar()
+	for o in objetos():
+		o.queue_free()
+	_objetos.clear()
 	_vivos.clear()
+	_jefes_vivos.clear()
 
+
+func _apuntar_final(gano: bool) -> Array:
+	var r: Dictionary = meta.apuntar(tiempo, bajas, dificultad, gano)
+	if gano:
+		_logro("victoria")
+	var lineas := [
+		"Tiempo %02d:%02d · %d bajas · %s" % [int(tiempo) / 60, int(tiempo) % 60, bajas, Meta.DIFICULTADES[dificultad][0]],
+		"+%d genes (tienes %d)" % [r.genes, meta.genes()],
+	]
+	if r.record:
+		lineas.append("¡NUEVO RÉCORD!")
+	return lineas
+
+
+func _al_menu() -> void:
+	get_tree().paused = false
+	ui.pintar_barra()
+	get_tree().change_scene_to_file("res://scn/ui/start_menus/main_menu.tscn")
+
+
+func _morir() -> void:
+	var lineas := _apuntar_final(false)
+	_terminar()
+	await get_tree().create_timer(2.0).timeout
+	ui.panel_final("HAS CAÍDO", lineas, [["Seguir", func(): pass]])
+
+
+func _ganar() -> void:
+	var lineas := _apuntar_final(true)
+	ui.hud_visible(false)
+	get_tree().call_group("enemy_bullets", "explode")
+	get_tree().paused = true
+	ui.panel_final("¡SOBREVIVISTE!", lineas, [
+		["Seguir sin fin", func():
+			get_tree().paused = false
+			sin_fin = true
+			ui.avisar("MODO SIN FIN")],
+		["Menú principal", func():
+			_terminar()
+			_al_menu()],
+	])
+
+
+# ---------- bucle ----------
 
 func _physics_process(delta: float) -> void:
 	var escena := get_tree().current_scene
 	var ruta := escena.scene_file_path if escena else ""
-	_boton.visible = ruta.ends_with("main_menu.tscn") or ruta.ends_with("player_selection_menu.tscn")
+	ui.menu_visible(ruta.ends_with("main_menu.tscn") or ruta.ends_with("player_selection_menu.tscn"))
 	if not en_marcha:
 		return
 	if ruta != "res://scn/main.tscn" or not is_instance_valid(sala) or not is_instance_valid(G.player):
 		_terminar()
 		return
-	_reloj.visible = not G.editor.active
 	if G.player.dead:
-		_terminar()
+		_morir()
 		return
+	ui.hud_visible(not G.editor.active)
+	if _revivir > 0 and G.player.hp <= 1 and G.player.armor <= 0:
+		_revivir -= 1
+		G.player.heal(G.player.max_hp)
+		G.player.invulnerability = 3.0
+		get_tree().call_group("enemy_bullets", "explode")
+		ui.avisar("¡ESPORA! Segunda vida")
 	if G.editor.active:
 		return
 	var paso := delta * ritmo
 	tiempo += paso
-	_reloj.text = "%02d:%02d   Bajas %d" % [int(tiempo) / 60, int(tiempo) % 60, bajas]
 
+	_jefes(paso)
+	_efectos(delta, paso)
+	_eventos(delta, paso)
+	_oleadas(delta)
+	_ajustar_rendimiento(delta)
+	_retirar_rotos()
+
+	if tiempo >= 300.0:
+		_logro("min5")
+	if tiempo >= 600.0:
+		_logro("min10")
+		if dificultad == 2:
+			_logro("pesadilla")
+	if bajas >= _proxima_carta and not mejoras.abierto and not get_tree().paused:
+		_cartas_dadas += 1
+		_proxima_carta = bajas + 10 + _cartas_dadas * 4
+		mejoras.ofrecer()
+
+
+func siguiente_jefe() -> float:
+	return JEFES[_jefe][0] - tiempo if _jefe < JEFES.size() else -1.0
+
+
+func es_ultimo() -> bool:
+	return _jefe == JEFES.size() - 1
+
+
+func jefe_vivo() -> Node:
+	for e in _jefes_vivos:
+		if is_instance_valid(e) and not e.dead:
+			return e
+	return null
+
+
+func objetos() -> Array:
+	_objetos = _objetos.filter(func(o): return is_instance_valid(o))
+	return _objetos
+
+
+func _jefes(_paso: float) -> void:
 	if _jefe < JEFES.size() and tiempo >= JEFES[_jefe][0]:
 		var j: Array = JEFES[_jefe]
 		_jefe += 1
 		_aparecer_jefe(j[1], j[2], _jefe == JEFES.size())
+	elif sin_fin and tiempo >= DURACION + 180.0 * (_jefe - JEFES.size() + 1):
+		var j: Array = JEFES[_jefe % JEFES.size()]
+		_jefe += 1
+		_aparecer_jefe(j[1], j[2] * (1.0 + (tiempo - DURACION) / 300.0), false)
 
+
+func _efectos(delta: float, paso: float) -> void:
 	_cura -= paso
 	if _cura <= 0.0:
 		_cura = CADA_CURA
 		Utils.spawn_pickup(load("res://scn/environ/pickups/health_pickup.tscn"), G.player.center_body.global_position, 500.0)
+	var n: int = mejoras.nivel("regen")
+	if n > 0:
+		_regen += delta
+		if _regen >= 40.0 - 7.0 * n:
+			_regen = 0.0
+			G.player.heal(1)
+	if "biofilm" in mejoras.evoluciones:
+		_biofilm -= delta
+		if _biofilm <= 0.0:
+			_biofilm = 60.0
+			G.player.add_armor(3)
+	_furia = maxf(_furia - delta, 0.0)
+	if _congelado > 0.0:
+		_congelado -= delta
+		if _congelado <= 0.0:
+			_congelar(false)
 
+
+func _eventos(_delta: float, paso: float) -> void:
+	_especial -= paso
+	if _especial <= 0.0:
+		_especial = CADA_ESPECIAL
+		_oleada_especial(randi() % 3)
+	_elite -= paso * (1.0 + 0.15 * mejoras.nivel("suerte"))
+	if _elite <= 0.0:
+		_elite = CADA_ELITE
+		_aparecer_elite()
+	_objeto -= paso * (1.0 + 0.2 * mejoras.nivel("suerte"))
+	if _objeto <= 0.0:
+		_objeto = CADA_OBJETO
+		var tipos := ["bomba", "hielo", "botiquin", "furia"]
+		_soltar(tipos.pick_random(), _punto_cerca(1400.0))
+
+
+func _oleadas(delta: float) -> void:
 	_espera -= delta * minf(ritmo, 4.0)
 	if _espera > 0.0:
 		return
 	var minuto := tiempo / 60.0
-	_espera = lerpf(3.0, 1.2, minf(minuto / 18.0, 1.0))
+	var d: Array = Meta.DIFICULTADES[dificultad]
+	var avance := minf(minuto / 18.0, 1.0)
+	_espera = lerpf(3.0, 1.2, avance) * d[3]
 	_vivos = _vivos.filter(func(e): return is_instance_valid(e) and not e.dead)
-	var tope := int(lerpf(8.0, 24.0 if OS.get_name() == "Android" else 32.0, minf(minuto / 18.0, 1.0)))
+	var maximo := _maximo()
+	var tope := int((lerpf(8.0, maximo, avance) + d[2]) * _tope_factor)
 	var cuantos := mini(1 + int(minuto / 4.0), tope - _vivos.size() - _pendientes)
 	for i in cuantos:
-		_aparecer_enemigo(minuto)
+		_aparecer_enemigo(_elegir(), _punto_lejos(1200.0))
 
+
+func _maximo() -> float:
+	return 20.0 if OS.get_name() == "Android" else 28.0
+
+
+## Las oleadas especiales y élites no pasan de este tope (crías de otros enemigos incluidas).
+func _lleno() -> bool:
+	_vivos = _vivos.filter(func(e): return is_instance_valid(e) and not e.dead)
+	return _vivos.size() + _pendientes >= int((_maximo() + 8.0 + Meta.DIFICULTADES[dificultad][2]) * _tope_factor)
+
+
+## Red de seguridad: si la física de algo revienta (posición no numérica) se quita antes de que
+## contagie al resto y hunda los FPS.
+func _retirar_rotos() -> void:
+	for e in _vivos:
+		if is_instance_valid(e) and not e.dead and is_instance_valid(e.center_body) and not e.center_body.global_position.is_finite():
+			push_warning("survivor: roto enemigo %s" % e.scene_file_path.get_file())
+			e.queue_free()
+	for p in get_tree().get_nodes_in_group(&"pickup"):
+		if not p.global_position.is_finite():
+			push_warning("survivor: roto recogible %s" % p.scene_file_path.get_file())
+			p.queue_free()
+
+
+## Puntos para una formación: se descartan los que la pared juntaría (dos enemigos encima revientan la física).
+func _separados(puntos: Array) -> Array:
+	var r: Array = []
+	for p in puntos:
+		var q := _en_sala(p)
+		if r.all(func(o): return o.distance_to(q) > 320.0):
+			r.append(q)
+	return r
+
+
+## Si el aparato no llega, menos enemigos a la vez; si sobra, vuelven.
+func _ajustar_rendimiento(delta: float) -> void:
+	_revision_fps -= delta
+	if _revision_fps > 0.0 or DisplayServer.get_name() == "headless":
+		return
+	_revision_fps = 3.0
+	var fps := Engine.get_frames_per_second()
+	if fps < 45.0:
+		_tope_factor = maxf(_tope_factor - 0.15, 0.4)
+	elif fps > 55.0:
+		_tope_factor = minf(_tope_factor + 0.05, 1.0)
+
+
+# ---------- enemigos ----------
 
 ## Elige entre los enemigos que ya "tocan" por vida; los últimos desbloqueados salen más.
-func _aparecer_enemigo(minuto: float) -> void:
-	var tope_vida := lerpf(130.0, 2200.0, minf(minuto / 17.0, 1.0))
+func _elegir() -> PackedScene:
+	var tope_vida := lerpf(130.0, 2200.0, minf(tiempo / 60.0 / 17.0, 1.0))
 	var n := 0
 	while n < _reserva.size() and _reserva[n][0] <= tope_vida:
 		n += 1
-	if n == 0:
+	n = maxi(n, 1)
+	return _reserva[maxi(randi() % n, randi() % n)][1]
+
+
+func _en_sala(p: Vector2) -> Vector2:
+	return NavigationServer2D.map_get_closest_point(sala.get_world_2d().navigation_map, p)
+
+
+func _punto_lejos(distancia: float) -> Vector2:
+	return sala.get_random_point_away_from(G.player.center_body.global_position, distancia)
+
+
+func _punto_cerca(distancia: float) -> Vector2:
+	return _en_sala(G.player.center_body.global_position + Vector2.from_angle(randf() * TAU) * distancia)
+
+
+func _aparecer_enemigo(escena: PackedScene, punto: Vector2, elite := false) -> void:
+	if _lleno():
 		return
-	var i := maxi(randi() % n, randi() % n)
 	var serie := _serie
-	var punto: Vector2 = sala.get_random_point_away_from(G.player.center_body.global_position, 1200.0)
 	var circulo = load("res://scn/environ/room_base/spawn_circle.tscn").instantiate()
 	circulo.global_position = punto
 	G.world.add_child(circulo)
@@ -228,53 +456,193 @@ func _aparecer_enemigo(minuto: float) -> void:
 	if serie != _serie or not is_instance_valid(sala):
 		return
 	_pendientes -= 1
-	_vivos.append(_meter(_reserva[i][1], punto, 0.5 + minuto / 20.0))
+	var e := _meter(escena, punto, 0.5 + tiempo / 1200.0, elite)
+	_vivos.append(e)
+	if _congelado > 0.0:
+		e.ai.active = false
 
 
-func _meter(escena: PackedScene, punto: Vector2, vida: float) -> Node:
+func _dano_total() -> float:
+	return 1.0 + 0.12 * mejoras.nivel("dano") + 0.06 * meta.nivel_gen("g_dano") + (0.4 if "necrosis" in mejoras.evoluciones else 0.0)
+
+
+func _adn_total() -> float:
+	return 1.0 + 0.15 * mejoras.nivel("genes") + 0.1 * meta.nivel_gen("g_adn")
+
+
+func _meter(escena: PackedScene, punto: Vector2, vida: float, elite := false) -> Node:
 	var e = escena.instantiate()
-	e.hp *= vida
-	e.dna_reward = e.dna_reward * 2.0 + 0.5  # niveles más seguidos que en el clásico
+	# más daño del jugador = enemigos con menos vida: así vale para cualquier arma del juego
+	e.hp *= vida * float(Meta.DIFICULTADES[dificultad][1]) / _dano_total() * (4.0 if elite else 1.0)
+	e.dna_reward = e.dna_reward * 1.3 * _adn_total() * (3.0 if elite else 1.0)
 	e.room = sala
 	e.check_for_free_spawn_space = true
 	e.global_position = punto
 	e.enemy_spawned.connect(func(hijo): _vivos.append(hijo))
+	if elite:
+		e.modulate = Color(2.0, 1.5, 0.4)
+		e.set_meta(&"port_cofre", 1)
 	G.level_generator.add_child(e)
 	return e
 
 
+func _aparecer_elite() -> void:
+	if tiempo < 50.0:
+		return
+	_aparecer_enemigo(_elegir(), _punto_lejos(1200.0), true)
+	ui.avisar("ÉLITE: suelta un cofre", 2.0)
+
+
 func _aparecer_jefe(nombre: String, vida: float, ultimo: bool) -> void:
-	_mostrar_aviso("JEFE FINAL" if ultimo else "¡JEFE!")
-	var punto: Vector2 = sala.get_random_point_away_from(G.player.center_body.global_position, 1800.0)
-	var e := _meter(load("res://scn/enemies/%s.tscn" % nombre), punto, vida)
+	ui.avisar("JEFE FINAL" if ultimo else "¡JEFE!")
+	var e := _meter(load("res://scn/enemies/%s.tscn" % nombre), _punto_lejos(1800.0), vida)
+	e.set_meta(&"port_cofre", 3)
 	_vivos.append(e)
+	_jefes_vivos.append(e)
 	if ultimo:
 		_final = e
+
+
+func _oleada_especial(cual: int) -> void:
+	if tiempo < 80.0 or _reserva.is_empty():
+		return
+	var centro: Vector2 = G.player.center_body.global_position
+	match cual:
+		0:
+			ui.avisar("¡ENJAMBRE!", 2.0)
+			var chicos := _reserva.filter(func(r): return r[0] <= 55.0)
+			for i in 14:
+				var r: Array = chicos.pick_random() if chicos else _reserva[0]
+				_aparecer_enemigo(r[1], _punto_lejos(1100.0))
+		1:
+			ui.avisar("¡CERCO!", 2.0)
+			var escena := _elegir()
+			for q in _separados(range(8).map(func(i): return centro + Vector2.from_angle(TAU * i / 8.0) * 1500.0)):
+				_aparecer_enemigo(escena, q)
+		2:
+			ui.avisar("¡ESTAMPIDA!", 2.0)
+			var lado := Vector2.from_angle(randf() * TAU)
+			var escena := _elegir()
+			for q in _separados(range(7).map(func(i): return centro + lado * 1700.0 + lado.orthogonal() * (i - 3) * 360.0)):
+				_aparecer_enemigo(escena, q)
 
 
 func _al_morir_enemigo(e) -> void:
 	if not en_marcha:
 		return
 	bajas += 1
-	if e == _final:
-		_ganar()
+	if bajas >= 200:
+		_logro("bajas200")
+	if bajas >= 1000:
+		_logro("bajas1000")
+	if e.has_meta(&"port_cofre"):
+		_soltar("cofre", _en_sala(e.center_body.global_position), int(e.get_meta(&"port_cofre")))
+	if e == _final and not sin_fin:
+		_final = null
+		_ganar.call_deferred()
 
 
-func _ganar() -> void:
-	_terminar()
-	G.god_mode = true
-	get_tree().call_group("enemy_bullets", "explode")
-	_mostrar_aviso("¡SOBREVIVISTE!\nBajas: %d" % bajas)
-	await get_tree().create_timer(6.0).timeout
-	G.god_mode = false
-	_aviso.visible = false
-	get_tree().change_scene_to_file("res://scn/ui/start_menus/main_menu.tscn")
+# ---------- cofres y objetos ----------
+
+func _soltar(tipo: String, punto: Vector2, premios := 1) -> void:
+	var o := Objeto.new()
+	o.tipo = tipo
+	o.premios = premios
+	o.position = punto
+	o.cogido.connect(func(t): _coger(t, o.premios))
+	G.world.add_child.call_deferred(o)
+	_objetos.append(o)
 
 
-func _mostrar_aviso(texto: String) -> void:
-	_aviso.text = texto
-	_aviso.visible = true
-	var serie := _serie
-	await get_tree().create_timer(3.0).timeout
-	if serie == _serie and en_marcha:
-		_aviso.visible = false
+func _coger(tipo: String, premios: int) -> void:
+	if not en_marcha:
+		return
+	match tipo:
+		"cofre":
+			_abrir_cofre(premios)
+		"bomba":
+			ui.avisar("¡BOMBA!", 1.5)
+			get_tree().call_group("enemy_bullets", "explode")
+			for e in _vivos.duplicate():
+				if is_instance_valid(e) and not e.dead:
+					if e in _jefes_vivos:
+						e.hp *= 0.85
+					else:
+						e.die()
+		"hielo":
+			ui.avisar("¡CONGELADOS!", 1.5)
+			_congelado = 5.0
+			_congelar(true)
+		"botiquin":
+			G.player.heal(2)
+		"furia":
+			ui.avisar("¡FURIA!", 1.5)
+			_furia = 10.0
+
+
+func _congelar(si: bool) -> void:
+	for e in _vivos:
+		if is_instance_valid(e) and not e.dead and not e in _jefes_vivos:
+			e.ai.active = not si
+
+
+## Un cofre da una o varias mejoras al azar (más si es de jefe).
+func _abrir_cofre(premios: int) -> void:
+	cofres += 1
+	if cofres >= 5:
+		_logro("cofres5")
+	var cuantos := premios
+	if premios == 1 and randf() < 0.1 + 0.05 * mejoras.nivel("suerte"):
+		cuantos = 3
+	var dados: Array = []
+	for i in cuantos:
+		var op: Array = mejoras.opciones(1)
+		if op.is_empty():
+			G.player.heal(2)
+			break
+		mejoras.aplicar(op[0])
+		dados.append(mejoras.nombre(op[0]))
+	ui.avisar("COFRE: " + ", ".join(dados))
+
+
+# ---------- mejoras ----------
+
+func _al_mejorar(id: String) -> void:
+	if not en_marcha or not is_instance_valid(G.player):
+		return
+	match id:
+		"vida":
+			G.player.max_hp += 1
+			G.player.heal(1)
+		"escudo":
+			G.player.add_armor(1)
+		"aguante":
+			G.player.stamina_recharge_rate = _aguante_base * (1.0 + 0.15 * mejoras.nivel("aguante"))
+		"dano", "necrosis":
+			# los que ya están en la arena también notan la mejora
+			var ahora := _dano_total()
+			var antes := ahora - (0.12 if id == "dano" else 0.4)
+			for e in _vivos:
+				if is_instance_valid(e) and not e.dead:
+					e.hp *= antes / ahora
+	if mejoras.EVOLUCIONES.has(id):
+		_logro("evolucion")
+
+
+func _al_tick_jugador(p) -> void:
+	if not en_marcha:
+		return
+	p.speed *= 1.0 + 0.08 * mejoras.nivel("velocidad") + 0.04 * meta.nivel_gen("g_velocidad")
+	p.pickup_range_mult *= 1.0 + 0.3 * mejoras.nivel("iman")
+
+
+func _al_tick_arma(arma) -> void:
+	if not en_marcha:
+		return
+	var mas: float = 1.0 + 0.09 * mejoras.nivel("cadencia") + (0.35 if "frenesi" in mejoras.evoluciones else 0.0)
+	arma.attack_speed_bonus_mult /= mas * (2.0 if _furia > 0.0 else 1.0)
+
+
+func _logro(id: String) -> void:
+	if meta.lograr(id):
+		ui.avisar("LOGRO: %s" % Meta.LOGROS[id][0], 2.5)
