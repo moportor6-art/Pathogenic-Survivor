@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepara el proyecto Android de Godot (platform/android/java) con el port, para compilar la APK con Gradle.
 Uso: apk_preparar.py <port.pck> <carpeta platform/android/java>
-- Los archivos de port.pck van a app/assets (res:// en Android); el motor monta luego tu pathogenic.pck.
+- Los archivos de port.pck van a app/src/main/assets (res:// en Android); el motor monta luego tu pathogenic.pck.
 - assets/_cl_: argumentos de arranque (pantalla completa, fondo negro), como los escribe el editor.
 - Nombre «Pathogenic Survivor» e icono (port/icono.png del pck)."""
 import os, sys, io, glob, struct, shutil
@@ -10,7 +10,7 @@ import pck
 
 def main(port_pck, java):
     app = os.path.join(java, 'app')
-    assets = os.path.join(app, 'assets'); shutil.rmtree(assets, ignore_errors=True); os.makedirs(assets)
+    assets = os.path.join(app, 'src', 'main', 'assets'); shutil.rmtree(assets, ignore_errors=True); os.makedirs(assets)
     f, _, ents = pck.leer(port_pck)
     icono = None
     for p, o, t, _, _ in ents:
