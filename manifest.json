@@ -1,11 +1,11 @@
 {
- "latest": "0.2.1",
- "app_min": "0.2.1",
+ "latest": "0.2.2",
+ "app_min": "0.2.2",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Arreglo: la app ya no se cierra al abrir sin pathogenic.pck",
+ "notes": "Informe de cierres inesperados",
  "layers": {},
- "version": "0.2.1"
+ "version": "0.2.2"
 }
