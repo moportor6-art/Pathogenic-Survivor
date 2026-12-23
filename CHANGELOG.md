@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.2.1 · Arreglo: se cerraba al abrir
+- Sin `pathogenic.pck` (primera vez), la app se cerraba en vez de pedirlo: el ajuste `main_scene.template`
+  del juego original mandaba sobre la pantalla de elegir el archivo. Afectaba a Android y a Windows.
+- La prueba `sin_juego` imita ese ajuste; el diagnóstico en emulador comprueba que la app queda abierta.
+- Hay que instalar la APK (o el exe) nuevo: el cambio está en el motor, no llega por parche.
+
 ## 0.2 · Android
 - APK de Android (arm64) compilada en GitHub Actions con el motor del port; se publica en `builds/android/`.
 - La primera vez la app pide elegir tu `pathogenic.pck` (selector del sistema), lo copia a sus datos y reinicia.

@@ -15,6 +15,9 @@ def main(orig, nombres):
     aj = os.path.join(RAIZ, 'tools', 'ajustes_proyecto.json')
     original = open(aj).read()
     d = json.loads(original); d['autoload/PruebaPort'] = '*res://port/pruebas/prueba.gd'
+    # El original trae «main_scene.template» (manda en la app exportada). El editor de pruebas no tiene esa
+    # marca, así que se imita con «.editor»: sin el juego tiene que salir igualmente la pantalla que lo pide.
+    d['application/run/main_scene.editor'] = 'uid://xr5diapanqm4'
     try:
         open(aj, 'w').write(json.dumps(d, indent=2, ensure_ascii=False))
         generar.main(orig, sin_videos=True)

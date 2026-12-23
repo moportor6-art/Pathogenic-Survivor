@@ -62,6 +62,7 @@ jobs:
             echo "PROCESO: $(adb shell pidof com.moportor6.pathogenicsurvivor || echo CERRADO)"
             adb logcat -d > logcat.txt
             grep -E "godot|Godot|FATAL|AndroidRuntime|DEBUG   |libc    " logcat.txt | head -300
+            grep -q "PORT FALTA JUEGO" logcat.txt && adb shell pidof com.moportor6.pathogenicsurvivor && echo "DIAG_OK: abre y pide el pck" || { echo "DIAG_FALLA"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
