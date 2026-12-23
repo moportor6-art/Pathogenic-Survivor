@@ -1,24 +1,24 @@
 {
- "latest": "0.2.5",
+ "latest": "0.3.0",
  "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Apuntado automático e iconos apartados de la cámara",
+ "notes": "Modo Survivor: arena, oleadas, reloj de 20 min, jefes y subida de nivel",
  "layers": {
-  "0.2.5": {
+  "0.3.0": {
    "windows": {
-    "file": "capas/capa-0.2.5.pck",
-    "size": 51396,
-    "md5": "6745191393a7924442d51f614b3ea70f"
+    "file": "capas/capa-0.3.0.pck",
+    "size": 60108,
+    "md5": "4811d33a9b98bd872c4411e58aad27e6"
    },
    "android": {
-    "file": "capas/capa-0.2.5.pck",
-    "size": 51396,
-    "md5": "6745191393a7924442d51f614b3ea70f"
+    "file": "capas/capa-0.3.0.pck",
+    "size": 60108,
+    "md5": "4811d33a9b98bd872c4411e58aad27e6"
    }
   }
  },
- "version": "0.2.5"
+ "version": "0.3.0"
 }
