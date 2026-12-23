@@ -60,7 +60,13 @@ jobs:
           # La clave va en los secretos del repo (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD):
           # siempre la misma, para que la APK nueva se instale encima de la anterior.
           if [ -n "$CLAVE_B64" ]; then
-            echo "$CLAVE_B64" | base64 -d > $RUNNER_TEMP/firma.keystore
+            # Al pegar desde el teléfono pueden colarse espacios o saltos de línea
+            LIMPIO=$(printf '%s' "$CLAVE_B64" | tr -d '[:space:]')
+            echo "Secreto de la llave: ${#LIMPIO} caracteres (deben ser 3564)"
+            if ! printf '%s' "$LIMPIO" | base64 -d > $RUNNER_TEMP/firma.keystore; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 no es el texto completo del archivo: vuelve a pegarlo"
+              exit 1
+            fi
           else
             echo "::warning::Sin secreto ANDROID_KEYSTORE_BASE64: se firma con una clave temporal"
             keytool -genkeypair -keystore $RUNNER_TEMP/firma.keystore -alias pathogenic -keyalg RSA -keysize 2048 \
