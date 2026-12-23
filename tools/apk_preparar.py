@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepara el proyecto Android de Godot (platform/android/java) con el port, para compilar la APK con Gradle.
 Uso: apk_preparar.py <port.pck> <carpeta platform/android/java>
-- Los archivos de port.pck van a app/src/main/assets (res:// en Android); el motor monta luego tu pathogenic.pck.
+- port.pck va a assets/port.pck y arranca como paquete principal; el motor monta luego tu pathogenic.pck debajo.
 - assets/_cl_: argumentos de arranque (pantalla completa, fondo negro), como los escribe el editor.
 - Nombre «Pathogenic Survivor» e icono (port/icono.png del pck)."""
 import os, sys, io, glob, struct, shutil
@@ -14,10 +14,15 @@ def main(port_pck, java):
     f, _, ents = pck.leer(port_pck)
     icono = None
     for p, o, t, _, _ in ents:
-        f.seek(o); datos = f.read(t)
-        if p == 'port/icono.png': icono = datos
-        d = os.path.join(assets, p); os.makedirs(os.path.dirname(d), exist_ok=True); open(d, 'wb').write(datos)
-    args = ['--xr_mode_regular', '--xr-mode', 'off', '--fullscreen', '--background_color', '#000000']
+        if p == 'port/icono.png': f.seek(o); icono = f.read(t)
+    # El pck entero, como paquete principal (igual que en PC). Sueltos en assets, al montar el juego sus
+    # archivos tapaban los del port (Sentry, Steam, video) y la app se cerraba al cargar.
+    shutil.copyfile(port_pck, os.path.join(assets, 'port.pck'))
+    gradle = os.path.join(app, 'build.gradle'); g = open(gradle).read()
+    if "noCompress 'pck'" not in g:   # sin comprimir: el motor salta dentro del pck
+        assert 'aaptOptions {' in g
+        open(gradle, 'w').write(g.replace('aaptOptions {', "aaptOptions {\n            noCompress 'pck'", 1))
+    args = ['--main-pack', 'res://port.pck', '--xr_mode_regular', '--xr-mode', 'off', '--fullscreen', '--background_color', '#000000']
     cl = struct.pack('<I', len(args)) + b''.join(struct.pack('<I', len(a.encode())) + a.encode() for a in args)
     open(os.path.join(assets, '_cl_'), 'wb').write(cl)
     for x in glob.glob(os.path.join(app, 'res', 'values*', 'godot_project_name_string.xml')):

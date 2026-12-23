@@ -46,6 +46,7 @@ jobs:
             -Pexport_build_type=release -Pexport_format=apk -Prelease_keystore_file=$RUNNER_TEMP/p.keystore \
             -Prelease_keystore_password=temporal -Prelease_keystore_alias=p -Pperform_signing=true -Pperform_zipalign=true
           cp "$(find app/build/outputs -name '*.apk' | head -1)" $GITHUB_WORKSPACE/prueba.apk
+      - run: python3 .github/juego_falso.py
       - name: Permisos de KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules

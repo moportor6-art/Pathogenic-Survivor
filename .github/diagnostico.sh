@@ -27,3 +27,18 @@ adb shell ls -l /data/data/$P/files /data/data/$P/files/logs
 grep -E "godot   :|Godot   :|GodotActivity|AndroidRuntime|DEBUG   :|Fatal signal|JavaClass" logcat.txt | grep -vE "translation|Loading resource" | cut -c1-260 | tail -90
 adb exec-out screencap -p > informe.png
 grep -q "PORT INFORME" logcat.txt && [ -n "$(adb shell pidof $P)" ] && echo "DIAG_OK: informe" || { echo "DIAG_FALLA informe"; grep -E "SCRIPT ERROR|JavaClass" logcat.txt | head; exit 1; }
+
+# Tercera: con un juego montado, los archivos del port mandan sobre los del juego (y la app sigue abierta)
+adb shell am force-stop $P; adb logcat -c
+adb shell "rm -f /data/data/$P/files/arrancando; mkdir -p /data/data/$P/files/juego"
+adb push falso.pck /data/data/$P/files/juego/pathogenic.pck
+adb shell chmod -R 777 /data/data/$P/files/juego
+adb shell am start -W -n $P/com.godot.game.GodotAppLauncher
+sleep 60
+adb logcat -d > logcat.txt
+grep -E "godot   :" logcat.txt | grep -E "Port:|GANA|SCRIPT ERROR|Unable|main_menu" | cut -c1-260 | head -30
+if grep -q "Port: juego montado desde" logcat.txt && ! grep -q "GANA EL ORIGINAL" logcat.txt && [ -n "$(adb shell pidof $P)" ]; then
+  echo "DIAG_OK: manda el port"
+else
+  echo "DIAG_FALLA port"; grep -E "godot   :|Godot   :|Fatal" logcat.txt | grep -vE "translation|Loading resource" | cut -c1-260 | tail -60; exit 1
+fi

@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.2.4 · Arreglo: se cerraba al cargar el juego en Android
+- En Android los archivos de `pathogenic.pck` tapaban los del port (sin Sentry/Steam/video de reemplazo, los
+  scripts del juego no compilaban). Ahora el port va como `port.pck` principal, igual que en PC.
+- El emulador comprueba con un juego de mentira que mandan los archivos del port.
+
 ## 0.2.3 · El informe ya no cierra la app en Android
 - La consulta del motivo de salida a Android hacía caer la pantalla de informe (0.2.2): se quita.
 - El informe borra la marca al abrirse, así no puede quedarse en bucle.
