@@ -10,7 +10,7 @@ import pck
 
 def main(port_pck, java):
     app = os.path.join(java, 'app')
-    assets = os.path.join(app, 'src', 'main', 'assets'); shutil.rmtree(assets, ignore_errors=True); os.makedirs(assets)
+    assets = os.path.join(app, 'src', 'main', 'assets'); os.makedirs(assets, exist_ok=True)   # sin borrar dexopt/
     f, _, ents = pck.leer(port_pck)
     icono = None
     for p, o, t, _, _ in ents:
