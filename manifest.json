@@ -1,24 +1,24 @@
 {
- "latest": "0.18.1",
+ "latest": "0.19.0",
  "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Ventana de actualizar arreglada",
+ "notes": "Aprender mutaciones con confirmación y automatizaciones en Ajustes",
  "layers": {
-  "0.18.1": {
+  "0.19.0": {
    "windows": {
-    "file": "capas/capa-0.18.1.pck",
-    "size": 101228,
-    "md5": "af1c71a440ac690bb795e3ebeb3ac2e3"
+    "file": "capas/capa-0.19.0.pck",
+    "size": 107736,
+    "md5": "01e30f21165ef2c06dc155c26ecdce1d"
    },
    "android": {
-    "file": "capas/capa-0.18.1.pck",
-    "size": 101228,
-    "md5": "af1c71a440ac690bb795e3ebeb3ac2e3"
+    "file": "capas/capa-0.19.0.pck",
+    "size": 107736,
+    "md5": "01e30f21165ef2c06dc155c26ecdce1d"
    }
   }
  },
- "version": "0.18.1"
+ "version": "0.19.0"
 }
