@@ -41,7 +41,7 @@ if grep -q "Port: juego montado desde" logcat.txt && ! grep -q "GANA EL ORIGINAL
   echo "DIAG_OK: manda el port"
   for n in $(seq 1 30); do adb logcat -d > logcat.txt; grep -qE "Port: (al día|fallo de red|sin conexión)" logcat.txt && break; sleep 10; done
   echo "RED: $(adb shell ping -c 1 -W 5 raw.githubusercontent.com 2>&1 | head -2 | tr '\n' ' ')"
-  grep -E "godot   : (Port:|.*HTTP|.*SSL|.*mbed|.*TLS|.*[Cc]ertificate|.*resolve host)" logcat.txt | cut -c1-220
+  grep -E "godot   : (Port:|.*SSL|.*HTTP)|Skipped [0-9]+ frames|ANR in" logcat.txt | cut -c1-200 | tail -50; adb shell top -H -b -n 1 | head -25
   grep -qE "Port: al día" logcat.txt && echo "DIAG_OK: actualizador conecta" || { echo "DIAG_FALLA actualizador"; exit 1; }
 else
   echo "DIAG_FALLA port"; grep -E "godot   :|Godot   :|Fatal" logcat.txt | grep -vE "translation|Loading resource" | cut -c1-260 | tail -60; exit 1
