@@ -1,24 +1,24 @@
 {
- "latest": "0.24.0",
+ "latest": "0.24.1",
  "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Partidas de 15/20/30 min con guardado, arenas y misiones, mercader, mover botones y respaldo",
+ "notes": "Corrige: jefes y cofres se conservan al continuar; importar respaldo",
  "layers": {
-  "0.24.0": {
+  "0.24.1": {
    "windows": {
-    "file": "capas/capa-0.24.0.pck",
-    "size": 129204,
-    "md5": "d6ae5c2a44ef1aeb9c37418e9a10238f"
+    "file": "capas/capa-0.24.1.pck",
+    "size": 130644,
+    "md5": "04a4321934f018cd3153004abf4f3850"
    },
    "android": {
-    "file": "capas/capa-0.24.0.pck",
-    "size": 129204,
-    "md5": "d6ae5c2a44ef1aeb9c37418e9a10238f"
+    "file": "capas/capa-0.24.1.pck",
+    "size": 130644,
+    "md5": "04a4321934f018cd3153004abf4f3850"
    }
   }
  },
- "version": "0.24.0"
+ "version": "0.24.1"
 }
