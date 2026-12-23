@@ -20,7 +20,7 @@ jobs:
           git clone -q --depth 1 --branch v1.8.1 https://github.com/limbonaut/limboai.git godot/modules/limboai
           cd godot && git apply ../motor/main_montar_juego.diff
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: godot/platform/android/java/lib/libs/release
           key: motor-android-x86_64-${{ hashFiles('motor/**') }}-v1
@@ -30,6 +30,11 @@ jobs:
           cd godot
           python3 misc/scripts/install_swappy_android.py
           scons -j4 platform=android target=template_release arch=x86_64 production=yes
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: godot/platform/android/java/lib/libs/release
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: APK de prueba
         run: |
           curl -sSfL -o port.pck https://raw.githubusercontent.com/${{ github.repository }}/builds/windows/PathogenicSurvivor.pck
@@ -55,14 +60,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
           script: |
             adb install prueba.apk
-            adb logcat -c
-            adb shell am start -W -n com.moportor6.pathogenicsurvivor/com.godot.game.GodotAppLauncher
-            sleep 60
-            adb exec-out screencap -p > pantalla.png
-            echo "PROCESO: $(adb shell pidof com.moportor6.pathogenicsurvivor || echo CERRADO)"
-            adb logcat -d > logcat.txt
-            grep -E "godot|Godot|FATAL|AndroidRuntime|DEBUG   |libc    " logcat.txt | head -300
-            grep -q "PORT FALTA JUEGO" logcat.txt && adb shell pidof com.moportor6.pathogenicsurvivor && echo "DIAG_OK: abre y pide el pck" || { echo "DIAG_FALLA"; exit 1; }
+            sleep 90
+            bash .github/diagnostico.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
