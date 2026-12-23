@@ -1,24 +1,24 @@
 {
- "latest": "0.17.2",
+ "latest": "0.18.0",
  "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Busqueda de actualizacion sin cuelgues",
+ "notes": "Menú coherente con el juego: botones, fuente y estilo originales",
  "layers": {
-  "0.17.2": {
+  "0.18.0": {
    "windows": {
-    "file": "capas/capa-0.17.2.pck",
-    "size": 97292,
-    "md5": "05f667c0843b36d1d37f5bf522a234cd"
+    "file": "capas/capa-0.18.0.pck",
+    "size": 101020,
+    "md5": "fe314f400ebd5d17340579e755296cfd"
    },
    "android": {
-    "file": "capas/capa-0.17.2.pck",
-    "size": 97292,
-    "md5": "05f667c0843b36d1d37f5bf522a234cd"
+    "file": "capas/capa-0.18.0.pck",
+    "size": 101020,
+    "md5": "fe314f400ebd5d17340579e755296cfd"
    }
   }
  },
- "version": "0.17.2"
+ "version": "0.18.0"
 }
