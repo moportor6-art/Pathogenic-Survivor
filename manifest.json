@@ -1,24 +1,24 @@
 {
- "latest": "0.24.1",
+ "latest": "0.25.0",
  "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Corrige: jefes y cofres se conservan al continuar; importar respaldo",
+ "notes": "7 arenas de órgano, partida diaria, mando y teclado en menús",
  "layers": {
-  "0.24.1": {
+  "0.25.0": {
    "windows": {
-    "file": "capas/capa-0.24.1.pck",
-    "size": 130644,
-    "md5": "04a4321934f018cd3153004abf4f3850"
+    "file": "capas/capa-0.25.0.pck",
+    "size": 141428,
+    "md5": "0162b4efaa0cd9a045529dc8dd16835a"
    },
    "android": {
-    "file": "capas/capa-0.24.1.pck",
-    "size": 130644,
-    "md5": "04a4321934f018cd3153004abf4f3850"
+    "file": "capas/capa-0.25.0.pck",
+    "size": 141428,
+    "md5": "0162b4efaa0cd9a045529dc8dd16835a"
    }
   }
  },
- "version": "0.24.1"
+ "version": "0.25.0"
 }
