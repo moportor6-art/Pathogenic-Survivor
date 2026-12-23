@@ -379,6 +379,12 @@ func _p_actualizador_1() -> String:
 		return "no leyó el manifiesto de prueba"
 	if not PortActualizador._panel or not PortActualizador._panel.visible:
 		return "no ofreció la actualización"
+	# los botones tienen que quedar dentro de una pantalla de teléfono (1080 de alto)
+	await _esperar(0.5)
+	var caja: Control = PortActualizador._panel
+	print("PRUEBA panel ", caja.size)
+	if caja.size.y > 900.0 or caja.size.x > 1200.0:
+		return "el panel de actualizar no cabe en pantalla: %s" % caja.size
 	if not await PortActualizador.actualizar():
 		return "falló la descarga de la capa"
 	if not FileAccess.file_exists(PortActualizador.CAPA):

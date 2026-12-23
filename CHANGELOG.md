@@ -1,5 +1,8 @@
 # Cambios
 
+## 0.18.1
+- Arreglada la ventana de «Actualizar»: salía más alta que la pantalla, sus botones quedaban fuera y tapaba el botón del menú.
+
 ## 0.18.0
 - Menú coherente con Pathogenic: «Modo» y «Survivor» van dentro de la lista original; «Actualizar», en la esquina de enlaces.
 - Paneles, avisos y HUD del port usan el tema, la fuente y los botones del juego.

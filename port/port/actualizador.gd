@@ -208,6 +208,7 @@ func _mostrar(texto: String, botones: Array) -> void:
 		v.add_theme_constant_override("separation", 18)
 		_texto = Label.new()
 		_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_texto.custom_minimum_size = Vector2(760, 0)  # sin esto se mide a 0 px y el panel sale de la pantalla
 		_texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_botones = HBoxContainer.new()
 		_botones.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -229,6 +230,11 @@ func _mostrar(texto: String, botones: Array) -> void:
 		bt.custom_minimum_size = Vector2(200, 64)  # cómodo con el dedo
 		bt.pressed.connect(par[1])
 		_botones.add_child(bt)
+	_centrar()
+	_centrar.call_deferred()  # otra vez cuando el texto ya está medido
+
+
+func _centrar() -> void:
 	_panel.reset_size()
 	_panel.position = (_panel.get_viewport_rect().size - _panel.size) / 2.0
 
