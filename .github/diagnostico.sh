@@ -22,6 +22,8 @@ adb shell "touch /data/data/$P/files/arrancando"
 adb shell am start -W -n $P/com.godot.game.GodotAppLauncher
 sleep 60
 adb logcat -d > logcat.txt
-grep -E "godot   :" logcat.txt | grep -vE "translation|   at: |Loading resource" | cut -c1-250 | grep -A14 "PORT INFORME" | head -40
+echo "PROCESO tras informe: $(adb shell pidof $P || echo CERRADO)"
+adb shell ls -l /data/data/$P/files /data/data/$P/files/logs
+grep -E "godot   :|Godot   :|GodotActivity|AndroidRuntime|DEBUG   :|Fatal signal|JavaClass" logcat.txt | grep -vE "translation|Loading resource" | cut -c1-260 | tail -90
 adb exec-out screencap -p > informe.png
 grep -q "PORT INFORME" logcat.txt && [ -n "$(adb shell pidof $P)" ] && echo "DIAG_OK: informe" || { echo "DIAG_FALLA informe"; grep -E "SCRIPT ERROR|JavaClass" logcat.txt | head; exit 1; }
