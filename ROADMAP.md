@@ -23,6 +23,11 @@ con táctil, mando y teclado/ratón; cada versión trae sus pruebas y se publica
 | 0.16 | **Logros de supervivencia** con premio en genes. | Hecha (falta probar en teléfono) |
 | 0.17 | **Ajustes táctiles.** Tamaño y opacidad de controles, modo de apuntado. | Hecha (falta probar en teléfono) |
 | 0.19 | **Mutaciones con confirmación (táctil).** Al subir de nivel, tocar una mutación muestra su detalle y un botón «Aprender»; hasta pulsarlo no se aplica. Permite comparar antes de elegir. Automatizaciones con interruptor: activar, esquivar, elegir cartas y moverse. | Hecha (falta probar en teléfono) |
+| 0.20 | **Duración y guardado.** Elegir partida de 15, 20 o 30 min (jefes repartidos). Guardado automático, «Guardar y salir», continuar y pausa al salir de la app. | Pendiente |
+| 0.21 | **Actualizador a prueba de fallos.** Si una capa impide arrancar dos veces, se quita sola y vuelve la anterior. | Pendiente |
+| 0.22 | **Progresión por mapas.** Los órganos se desbloquean en cadena, estrellas de dificultad, misiones por mapa y 3 diarias. | Pendiente |
+| 0.23 | **Eventos en la partida.** Mercader en ciertos minutos, altar o cofre maldito y un perseguidor final. | Pendiente |
+| 0.24 | **Comodidades.** Editor de HUD con preajuste zurdo, daño por arma en la pausa y exportar/importar el guardado. | Pendiente |
 | 1.0 | **Rendimiento y pulido.** Tope de enemigos según los FPS, repaso y pruebas completas. | Tope por FPS hecho; falta tu prueba en el teléfono para cerrarla |
 
 Después de 1.0: enemigos, trampas y fondos propios de cada órgano; los 7 parásitos equilibrados; diaria con
