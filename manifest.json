@@ -1,24 +1,24 @@
 {
- "latest": "0.17.0",
+ "latest": "0.17.1",
  "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "15 etapas de Supervivencia: cartas, cofres, elites, objetos, evoluciones, genes, dificultades, arenas, logros y ajustes",
+ "notes": "Actualizador en Android y boton Buscar actualizacion",
  "layers": {
-  "0.17.0": {
+  "0.17.1": {
    "windows": {
-    "file": "capas/capa-0.17.0.pck",
-    "size": 89008,
-    "md5": "5162c74baec160cb051bdd40410ddb3b"
+    "file": "capas/capa-0.17.1.pck",
+    "size": 97084,
+    "md5": "a67ce31333fed938f074529944714e5c"
    },
    "android": {
-    "file": "capas/capa-0.17.0.pck",
-    "size": 89008,
-    "md5": "5162c74baec160cb051bdd40410ddb3b"
+    "file": "capas/capa-0.17.1.pck",
+    "size": 97084,
+    "md5": "a67ce31333fed938f074529944714e5c"
    }
   }
  },
- "version": "0.17.0"
+ "version": "0.17.1"
 }
