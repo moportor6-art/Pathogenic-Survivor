@@ -8,7 +8,7 @@ import armar, generar
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get('GODOT', '/home/claude/godot47/godot/bin/godot.linuxbsd.editor.x86_64.llvm')
-TODAS = ['arranque', 'partida', 'tactil', 'auto', 'survivor', 'mutacion', 'guardado', 'sin_juego', 'informe', 'actualizador_1', 'actualizador_2']
+TODAS = ['arranque', 'partida', 'tactil', 'auto', 'survivor', 'mutacion', 'guardado', 'organos', 'parasitos', 'diaria', 'sin_juego', 'informe', 'actualizador_1', 'actualizador_2']
 
 def main(orig, nombres):
     # pck de pruebas: el del port + pruebas/port + autoload PruebaPort
@@ -81,12 +81,12 @@ def main(orig, nombres):
             print(('PRUEBA OK ' if ok else 'PRUEBA FALLA ') + n)
             fallos += 0 if ok else 1
             continue
-        extra = ['--actualizador=' + bpr, '--no-reiniciar'] if n.startswith('actualizador') else (['--tactil', '--survivor-ritmo=10'] if n == 'survivor' else ['--tactil'] if n in ('tactil', 'mutacion') else ['--tactil', '--survivor-ritmo=1'] if n == 'guardado' else ['--tactil', '--borde=100'] if n == 'auto' else [])
+        extra = ['--actualizador=' + bpr, '--no-reiniciar'] if n.startswith('actualizador') else (['--tactil', '--survivor-ritmo=10'] if n == 'survivor' else ['--tactil'] if n in ('tactil', 'mutacion') else ['--tactil', '--survivor-ritmo=1'] if n in ('guardado', 'organos', 'parasitos', 'diaria') else ['--tactil', '--borde=100'] if n == 'auto' else [])
         r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--', '--prueba=' + n, '--sin-informe', '--juego=' + juego] + extra,
                            capture_output=True, text=True, timeout=900, cwd=os.path.dirname(salida))
         lineas = [l for l in r.stdout.splitlines() if l.startswith('PRUEBA') or 'SCRIPT ERROR' in l or l.startswith('salas')]
         errores = [l for l in (r.stdout + r.stderr).splitlines() if 'SCRIPT ERROR' in l or 'Parse Error' in l]
-        print('\n'.join(lineas[-5:]) or f'(sin resultado, código {r.returncode})')
+        print('\n'.join(lineas[-200:]) or f'(sin resultado, código {r.returncode})')
         if r.returncode != 0 or errores:
             fallos += 1
             for l in errores[:5]: print('  ', l)

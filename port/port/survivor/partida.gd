@@ -4,7 +4,7 @@ extends RefCounted
 
 const RUTA := "user://port_partida.json"
 const CAMPOS := ["tiempo", "bajas", "cofres", "sin_fin", "_jefe", "_proxima_carta", "_cartas_dadas", "_revivir",
-		"duracion", "arena", "dificultad", "maldicion", "gastado", "_mercader", "_maldito", "dano"]
+		"duracion", "arena", "dificultad", "maldicion", "gastado", "_mercader", "_maldito", "dano", "diaria"]
 
 
 static func hay() -> bool:

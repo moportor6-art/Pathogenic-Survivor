@@ -11,6 +11,8 @@ const Objeto := preload("res://port/survivor/objeto.gd")
 const Partida := preload("res://port/survivor/partida.gd")
 const Progreso := preload("res://port/survivor/progreso.gd")
 const Perseguidor := preload("res://port/survivor/perseguidor.gd")
+const Organos := preload("res://port/survivor/organos.gd")
+const PARASITOS_DIARIA := [0, 1, 2, 4, 5, 7]  # sin el cooperativo ni el protozoo (no está en el juego)
 
 const DURACIONES := [900.0, 1200.0, 1800.0]
 const JEFES := [  # [momento (parte de la duración), escena, vida]
@@ -40,6 +42,10 @@ var _guardar := 15.0
 var _estaba_pausado := false
 var _reanudar := {}
 var _perseguidor: Node2D
+var diaria := ""             # fecha, si es la partida diaria
+var _diaria_pendiente := ""
+var azar := RandomNumberGenerator.new()  # oleadas, objetos y cartas (con semilla en la diaria)
+var _jefes_arena: Array = JEFES
 var mejoras: CanvasLayer
 var ui: CanvasLayer
 
@@ -113,6 +119,7 @@ func _ready() -> void:
 	add_child(ui)
 	add_child(auto)
 	SignalBus.fresh_run_started.connect(_al_empezar)
+	mejoras.azar = azar
 	SignalBus.run_started.connect(func():
 		if not _reanudar.is_empty():
 			_al_empezar())
@@ -135,21 +142,49 @@ func _al_empezar() -> void:
 	ui.cerrar_panel()
 	var vuelta := _reanudar
 	_reanudar = {}
+	var hoy := _diaria_pendiente
+	_diaria_pendiente = ""
 	if vuelta.is_empty():
-		if not modo or G.daily_run or G.selected_challenge or get_tree().get_node_count_in_group(&"tutorial"):
+		if hoy == "" and (not modo or G.daily_run or G.selected_challenge or get_tree().get_node_count_in_group(&"tutorial")):
 			return
 		Partida.borrar()
 		RunSaveManager.delete_run_save()
+		_preferencias()
+		diaria = hoy
+		if diaria != "":
+			var d := datos_diaria(diaria)
+			arena = d.arena
+			dificultad = 0
+			duracion = DURACIONES[0]
+	else:  # la arena y la duración de la partida guardada, antes de montar nada
+		arena = clampi(int(vuelta.get("arena", 0)), 0, Meta.ARENAS.size() - 1)
+		diaria = str(vuelta.get("diaria", ""))
+	if diaria != "":
+		azar.seed = hash("survivor" + diaria)
+	else:
+		azar.randomize()
 	_serie += 1
 	var serie := _serie
 	G.level_generator.skip_generation = true  # a partir de aquí no se guarda la partida
-	_reserva = _cargar_reserva()
+	var organo: int = Meta.ARENAS[arena][2]
+	G.level_number = maxi(organo, 1)  # fondo, paredes y ambiente de ese órgano
+	if organo:
+		G.main.update_environment()
+		G.main.update_base_zoom()
+		_reserva = Organos.reserva(organo)
+		_jefes_arena = Organos.jefes(organo)
+	else:
+		_reserva = _cargar_reserva()
+		_jefes_arena = JEFES
 
 	sala = load(_ruta_arena()).instantiate()
 	var spawns := sala.get_node("Spawns")
 	for c in spawns.get_children():
 		spawns.remove_child(c)
 		c.free()
+	for c in sala.find_children("*", "", true, false):
+		if c is Spawner:  # los que vengan dentro de variaciones: tampoco
+			c.spawned = true
 	sala.entered = true  # así no arranca el combate propio de la sala
 	sala.global_position = Vector2(99666, -99666)
 	G.level_generator.add_child(sala)
@@ -181,7 +216,7 @@ func _al_empezar() -> void:
 	_congelado = 0.0
 	_proxima_carta = 12
 	_cartas_dadas = 0
-	_revivir = meta.nivel_gen("g_revivir")
+	_revivir = gen("g_revivir")
 	_aguante_base = G.player.stamina_recharge_rate
 	maldicion = 0
 	gastado = 0
@@ -197,17 +232,51 @@ func _al_empezar() -> void:
 	_final = null
 	_tope_factor = 1.0
 	mejoras.reiniciar()
-	mejoras.cartas_por_ronda = 3 + meta.nivel_gen("g_cartas")
+	mejoras.cartas_por_ronda = 3 + gen("g_cartas")
 	if vuelta.is_empty():
-		G.player.max_hp += meta.nivel_gen("g_vida")
-		G.player.heal(meta.nivel_gen("g_vida"))
+		G.player.max_hp += gen("g_vida")
+		G.player.heal(gen("g_vida"))
 	else:  # la vida y el escudo ya vienen en el guardado
 		Partida.aplicar(self, vuelta)
-		mejoras.cartas_por_ronda = 3 + meta.nivel_gen("g_cartas")
+		mejoras.cartas_por_ronda = 3 + gen("g_cartas")
 		G.player.stamina_recharge_rate = _aguante_base * (1.0 + 0.15 * mejoras.nivel("aguante"))
 		G.player.invulnerability = 3.0
 	en_marcha = true
 	ui.avisar("SOBREVIVE %d MINUTOS" % int(duracion / 60.0) if vuelta.is_empty() else "PARTIDA RECUPERADA")
+
+
+func gen(id: String) -> int:
+	return 0 if diaria != "" else meta.nivel_gen(id)  # la diaria es igual para todos
+
+
+## Lo elegido en el menú (una diaria o una partida continuada no lo cambian).
+func _preferencias() -> void:
+	dificultad = clampi(int(meta.leer("dificultad", 0)), 0, Meta.DIFICULTADES.size() - 1)
+	duracion = float(meta.leer("duracion", 1200.0))
+	arena = clampi(int(meta.leer("arena", 0)), 0, Meta.ARENAS.size() - 1)
+	if not progreso.abierta(arena):
+		arena = 0
+
+
+static func datos_diaria(fecha: String) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("diaria" + fecha)
+	return {"arena": r.randi() % Meta.ARENAS.size(), "parasito": PARASITOS_DIARIA[r.randi() % PARASITOS_DIARIA.size()]}
+
+
+func jugar_diaria() -> void:
+	var fecha := Time.get_date_string_from_system()
+	_terminar()
+	ui.cerrar_panel()
+	G.reset()
+	G.rng_seed = "SV" + fecha
+	G.selected_parasite = datos_diaria(fecha).parasito
+	G.selected_challenge = null
+	G.skip_bodymap_anim = true
+	RunSaveManager.is_loading_run = false
+	_diaria_pendiente = fecha
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scn/main.tscn")
 
 
 func hay_partida() -> bool:
@@ -277,12 +346,14 @@ func _diaria(clave: String, n := 1) -> void:
 func _revisar_progreso() -> void:
 	for t in progreso.revisar_arena(arena, {"bajas": bajas, "minutos": int(tiempo / 60.0), "cofres": cofres}):
 		ui.avisar("MISIÓN: %s (+%d genes)" % [t, Progreso.PREMIO_ARENA], 2.5)
-	if tiempo >= duracion * 0.5 and progreso.dar_estrellas(arena, 1) and arena + 1 < Meta.ARENAS.size():
-		ui.avisar("NUEVA ARENA: %s" % Meta.ARENAS[arena + 1][0], 3.0)
+	if diaria == "" and tiempo >= duracion * 0.5 and progreso.dar_estrellas(arena, 1) and progreso.abre(arena):
+		ui.avisar("NUEVA ARENA: %s" % ", ".join(progreso.abre(arena)), 3.0)
 
 
 func _ruta_arena() -> String:
 	var nombre: String = Meta.ARENAS[arena][1]
+	if "/" in nombre:
+		return "res://scn/environ/rooms/%s.tscn" % nombre
 	for carpeta in ["hard", "medium", "easy"]:
 		var ruta := "res://scn/environ/rooms/skin/%s/%s.tscn" % [carpeta, nombre]
 		if ResourceLoader.exists(ruta):
@@ -326,7 +397,11 @@ func _terminar() -> void:
 
 
 func _apuntar_final(gano: bool) -> Array:
-	var r: Dictionary = meta.apuntar(tiempo, bajas, dificultad, gano)
+	var r: Dictionary
+	if diaria != "":
+		r = meta.apuntar_diaria(diaria, tiempo, bajas, gano)
+	else:
+		r = meta.apuntar(tiempo, bajas, dificultad, gano)
 	if gano:
 		_logro("victoria")
 	var lineas := [
@@ -335,7 +410,7 @@ func _apuntar_final(gano: bool) -> Array:
 	]
 	if r.record:
 		lineas.append("¡NUEVO RÉCORD!")
-	if gano:
+	if gano and diaria == "":
 		progreso.dar_estrellas(arena, 3 if dificultad > 0 else 2)
 	Partida.borrar()
 	lineas.append_array(resumen_dano(4))
@@ -429,11 +504,11 @@ func _physics_process(delta: float) -> void:
 
 
 func siguiente_jefe() -> float:
-	return JEFES[_jefe][0] * duracion - tiempo if _jefe < JEFES.size() else -1.0
+	return _jefes_arena[_jefe][0] * duracion - tiempo if _jefe < _jefes_arena.size() else -1.0
 
 
 func es_ultimo() -> bool:
-	return _jefe == JEFES.size() - 1
+	return _jefe == _jefes_arena.size() - 1
 
 
 func jefe_vivo() -> Node:
@@ -449,15 +524,15 @@ func objetos() -> Array:
 
 
 func _jefes(_paso: float) -> void:
-	if _jefe < JEFES.size() and tiempo >= JEFES[_jefe][0] * duracion:
-		var j: Array = JEFES[_jefe]
+	if _jefe < _jefes_arena.size() and tiempo >= _jefes_arena[_jefe][0] * duracion:
+		var j: Array = _jefes_arena[_jefe]
 		_jefe += 1
-		_aparecer_jefe(j[1], j[2], _jefe == JEFES.size(), _jefe - 1)
+		_aparecer_jefe(j[1], j[2], _jefe == _jefes_arena.size(), _jefe - 1)
 	elif not _jefes_pendientes.is_empty():
 		var i: int = _jefes_pendientes.pop_front()
-		_aparecer_jefe(JEFES[i][1], JEFES[i][2], i == JEFES.size() - 1, i)
-	elif sin_fin and tiempo >= duracion + 180.0 * (_jefe - JEFES.size() + 1):
-		var j: Array = JEFES[_jefe % JEFES.size()]
+		_aparecer_jefe(_jefes_arena[i][1], _jefes_arena[i][2], i == _jefes_arena.size() - 1, i)
+	elif sin_fin and tiempo >= duracion + 180.0 * (_jefe - _jefes_arena.size() + 1):
+		var j: Array = _jefes_arena[_jefe % _jefes_arena.size()]
 		_jefe += 1
 		_aparecer_jefe(j[1], j[2] * (1.0 + (tiempo - duracion) / 300.0), false)
 
@@ -502,7 +577,7 @@ func _eventos(_delta: float, paso: float) -> void:
 	_especial -= paso
 	if _especial <= 0.0:
 		_especial = CADA_ESPECIAL
-		_oleada_especial(randi() % 3)
+		_oleada_especial(azar.randi() % 3)
 	_elite -= paso * (1.0 + 0.15 * mejoras.nivel("suerte"))
 	if _elite <= 0.0:
 		_elite = CADA_ELITE
@@ -511,7 +586,7 @@ func _eventos(_delta: float, paso: float) -> void:
 	if _objeto <= 0.0:
 		_objeto = CADA_OBJETO
 		var tipos := ["bomba", "hielo", "botiquin", "furia"]
-		_soltar(tipos.pick_random(), _punto_cerca(1400.0))
+		_soltar(tipos[azar.randi() % tipos.size()], _punto_cerca(1400.0))
 
 
 func _oleadas(delta: float) -> void:
@@ -580,12 +655,16 @@ func _ajustar_rendimiento(delta: float) -> void:
 
 ## Elige entre los enemigos que ya "tocan" por vida; los últimos desbloqueados salen más.
 func _elegir() -> PackedScene:
+	if Meta.ARENAS[arena][2]:  # órgano: se van sumando de los más débiles a los más duros
+		var parte := lerpf(0.25, 1.0, minf(tiempo / (duracion * 0.85), 1.0))
+		var hasta := clampi(ceili(_reserva.size() * parte), mini(3, _reserva.size()), _reserva.size())
+		return _reserva[maxi(azar.randi() % hasta, azar.randi() % hasta)][1]
 	var tope_vida := lerpf(130.0, 2200.0, minf(tiempo / (duracion * 0.85), 1.0))
 	var n := 0
 	while n < _reserva.size() and _reserva[n][0] <= tope_vida:
 		n += 1
 	n = maxi(n, 1)
-	return _reserva[maxi(randi() % n, randi() % n)][1]
+	return _reserva[maxi(azar.randi() % n, azar.randi() % n)][1]
 
 
 func _en_sala(p: Vector2) -> Vector2:
@@ -597,7 +676,7 @@ func _punto_lejos(distancia: float) -> Vector2:
 
 
 func _punto_cerca(distancia: float) -> Vector2:
-	return _en_sala(G.player.center_body.global_position + Vector2.from_angle(randf() * TAU) * distancia)
+	return _en_sala(G.player.center_body.global_position + Vector2.from_angle(azar.randf() * TAU) * distancia)
 
 
 func _aparecer_enemigo(escena: PackedScene, punto: Vector2, elite := false) -> void:
@@ -612,24 +691,26 @@ func _aparecer_enemigo(escena: PackedScene, punto: Vector2, elite := false) -> v
 	if serie != _serie or not is_instance_valid(sala):
 		return
 	_pendientes -= 1
-	var e := _meter(escena, punto, 0.5 + tiempo / duracion, elite)
+	var organo: int = Meta.ARENAS[arena][2]
+	var e := _meter(escena, punto, (0.5 + tiempo / duracion) * (Organos.ORGANOS[organo][0] if organo else 1.0), elite)
 	_vivos.append(e)
 	if _congelado > 0.0:
 		e.ai.active = false
 
 
 func _dano_total() -> float:
-	return 1.0 + 0.12 * mejoras.nivel("dano") + 0.06 * meta.nivel_gen("g_dano") + (0.4 if "necrosis" in mejoras.evoluciones else 0.0)
+	return 1.0 + 0.12 * mejoras.nivel("dano") + 0.06 * gen("g_dano") + (0.4 if "necrosis" in mejoras.evoluciones else 0.0)
 
 
 func _adn_total() -> float:
-	return 1.0 + 0.15 * mejoras.nivel("genes") + 0.1 * meta.nivel_gen("g_adn")
+	return 1.0 + 0.15 * mejoras.nivel("genes") + 0.1 * gen("g_adn")
 
 
 func _meter(escena: PackedScene, punto: Vector2, vida: float, elite := false) -> Node:
 	var e = escena.instantiate()
 	# más daño del jugador = enemigos con menos vida: así vale para cualquier arma del juego
 	e.hp *= vida * float(Meta.DIFICULTADES[dificultad][1]) / _dano_total() * (4.0 if elite else 1.0) * (1.0 + 0.15 * maldicion)
+	e.hp *= _por_organo()
 	e.dna_reward = e.dna_reward * 1.3 * _adn_total() * (3.0 if elite else 1.0)
 	e.room = sala
 	e.check_for_free_spawn_space = true
@@ -640,6 +721,14 @@ func _meter(escena: PackedScene, punto: Vector2, vida: float, elite := false) ->
 		e.set_meta(&"port_cofre", 1)
 	G.level_generator.add_child(e)
 	return e
+
+
+## El juego ya multiplica la vida según el órgano (hasta x5,5 en el cerebro), pensando en un cuerpo que ha
+## ido creciendo nivel tras nivel. Aquí se empieza de cero en cada arena: queda una subida suave (+12 % por órgano).
+func _por_organo() -> float:
+	var extra := float(G.level_number - 1)
+	var del_juego := 1.0 + extra * (G.enemy_hp_level_scaling_mult - (0.0 if G.daily_run else float(G.game_difficulty)) * 0.1)
+	return (1.0 + 0.12 * extra) / maxf(del_juego, 0.1)
 
 
 func _aparecer_elite() -> void:
@@ -670,7 +759,7 @@ func _oleada_especial(cual: int) -> void:
 			ui.avisar("¡ENJAMBRE!", 2.0)
 			var chicos := _reserva.filter(func(r): return r[0] <= 55.0)
 			for i in 14:
-				var r: Array = chicos.pick_random() if chicos else _reserva[0]
+				var r: Array = chicos[azar.randi() % chicos.size()] if chicos else _reserva[0]
 				_aparecer_enemigo(r[1], _punto_lejos(1100.0))
 		1:
 			ui.avisar("¡CERCO!", 2.0)
@@ -679,7 +768,7 @@ func _oleada_especial(cual: int) -> void:
 				_aparecer_enemigo(escena, q)
 		2:
 			ui.avisar("¡ESTAMPIDA!", 2.0)
-			var lado := Vector2.from_angle(randf() * TAU)
+			var lado := Vector2.from_angle(azar.randf() * TAU)
 			var escena := _elegir()
 			for q in _separados(range(7).map(func(i): return centro + lado * 1700.0 + lado.orthogonal() * (i - 3) * 360.0)):
 				_aparecer_enemigo(escena, q)
@@ -729,7 +818,7 @@ func _coger(tipo: String, premios: int) -> void:
 			ui.avisar("¡BOMBA!", 1.5)
 			get_tree().call_group("enemy_bullets", "explode")
 			for e in _vivos.duplicate():
-				if is_instance_valid(e) and not e.dead:
+				if is_instance_valid(e) and not e.dead and e.is_node_ready():  # los que aún no entran, no
 					if e in _jefes_vivos:
 						e.hp *= 0.85
 					else:
@@ -747,7 +836,7 @@ func _coger(tipo: String, premios: int) -> void:
 
 func _congelar(si: bool) -> void:
 	for e in _vivos:
-		if is_instance_valid(e) and not e.dead and not e in _jefes_vivos:
+		if is_instance_valid(e) and not e.dead and e.is_node_ready() and not e in _jefes_vivos:
 			e.ai.active = not si
 
 
@@ -758,7 +847,7 @@ func _abrir_cofre(premios: int) -> void:
 	if cofres >= 5:
 		_logro("cofres5")
 	var cuantos := premios
-	if premios == 1 and randf() < 0.1 + 0.05 * mejoras.nivel("suerte"):
+	if premios == 1 and azar.randf() < 0.1 + 0.05 * mejoras.nivel("suerte"):
 		cuantos = 3
 	var dados: Array = []
 	for i in cuantos:
@@ -844,7 +933,7 @@ func _al_mejorar(id: String) -> void:
 func _al_tick_jugador(p) -> void:
 	if not en_marcha:
 		return
-	p.speed *= 1.0 + 0.08 * mejoras.nivel("velocidad") + 0.04 * meta.nivel_gen("g_velocidad")
+	p.speed *= 1.0 + 0.08 * mejoras.nivel("velocidad") + 0.04 * gen("g_velocidad")
 	p.pickup_range_mult *= 1.0 + 0.3 * mejoras.nivel("iman")
 
 

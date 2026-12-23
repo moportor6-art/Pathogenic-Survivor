@@ -623,3 +623,201 @@ func _despejar(s) -> void:
 		G.editor.animate_close(true)
 		await _esperar(3.0)
 	get_tree().paused = false
+
+
+## Entra a una partida Survivor nueva y espera a que la arena esté lista.
+func _empezar_survivor(s, parasito: int, arena: int) -> bool:
+	s.Partida.borrar()
+	s.meta.poner("arenas_abiertas", true)
+	s.meta.poner("arena", arena)
+	s.modo = true
+	get_tree().paused = false
+	RunSaveManager.is_loading_run = false
+	G.reset()
+	G.selected_parasite = parasito
+	G.skip_bodymap_anim = true
+	G.rng_seed = "PRUEBA01"
+	get_tree().change_scene_to_file("res://scn/main.tscn")
+	await SignalBus.run_started
+	for i in 80:
+		if s.en_marcha:
+			return true
+		await _esperar(0.25)
+	return false
+
+
+## Cada arena de órgano: todos sus enemigos aparecen, los 4 jefes mueren y el último da la victoria.
+func _p_organos() -> String:
+	await _menu_listo()
+	var s = get_tree().root.get_node("PortTactil/PortSurvivor")
+	var fallos: Array = []
+	for arena in range(5, 12):
+		var nombre: String = s.Meta.ARENAS[arena][0]
+		if not await _empezar_survivor(s, G.ParasiteType.GREEN, arena):
+			return nombre + ": no arrancó"
+		G.god_mode = true
+		await _esperar(1.0)
+		var organo: int = s.Meta.ARENAS[arena][2]
+		var dentro: bool = s.sala.is_point_inside(G.player.center_body.global_position)
+		var esperados: int = s.Organos.ORGANOS[organo][2].size()
+		if G.level_number != organo or not dentro or s._reserva.size() != esperados:
+			fallos.append("%s: nivel %d dentro %s reserva %d/%d" % [nombre, G.level_number, dentro, s._reserva.size(), esperados])
+		s._espera = 9999.0
+		s._especial = 9999.0
+		s._elite = 9999.0
+		s._objeto = 9999.0
+		s._maldito = 9999.0
+		s._mercader = 3
+		s._proxima_carta = 100000
+		# enemigos en tandas
+		var i := 0
+		while i < s._reserva.size():
+			for r in s._reserva.slice(i, i + 6):
+				s._aparecer_enemigo(r[1], s._punto_lejos(1200.0))
+			i += 6
+			await _esperar(2.5)
+			for e in s._vivos:
+				if is_instance_valid(e) and not e.dead:
+					if not e.is_node_ready():
+						continue
+					e.die()
+			await _esperar(0.3)
+			await _despejar(s)
+		# jefes
+		for k in 4:
+			await _despejar(s)
+			s.tiempo = s._jefes_arena[k][0] * s.duracion + 0.1
+			await _esperar(2.5)
+			var j = s.jefe_vivo()
+			if j == null:
+				fallos.append("%s: jefe %s no salió" % [nombre, s._jefes_arena[k][1]])
+				continue
+			print("organos: %s jefe %s vida %d en_sala %s" % [nombre, s._jefes_arena[k][1], j.hp, s.sala.is_point_inside(j.center_body.global_position)])
+			j.die()
+			await _esperar(1.5)
+			if k == 3:
+				if not (get_tree().paused and s.ui._panel.visible):
+					fallos.append("%s: el jefe final no dio la victoria" % nombre)
+				get_tree().paused = false
+				s.ui.cerrar_panel()
+		var trampas: int = s.sala.find_children("*", "", true, false).filter(func(n): return "trap" in n.scene_file_path or "barrel" in n.scene_file_path or "volcano" in n.scene_file_path or "stream" in n.scene_file_path).size()
+		if trampas == 0:
+			fallos.append(nombre + ": sala sin trampas")
+		print("organos: %s listo (trampas %d)" % [nombre, trampas])
+		G.god_mode = false
+	return "" if fallos.is_empty() else "; ".join(fallos)
+
+
+## Los 8 parásitos: pelean, se guardan y se continúan igual.
+func _p_parasitos() -> String:
+	await _menu_listo()
+	var s = get_tree().root.get_node("PortTactil/PortSurvivor")
+	var fallos: Array = []
+	var cuales: Array = [0, 1, 2, 3, 4, 5, 7]  # el 6 (protozoo) no está en el juego publicado
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--parasito="):
+			cuales = [int(a.substr(11))]
+	for parasito in cuales:
+		var nombre: String = G.ParasiteType.find_key(parasito)
+		if not await _empezar_survivor(s, parasito, 0):
+			fallos.append(nombre + ": no arrancó")
+			continue
+		G.god_mode = true
+		s._proxima_carta = 100000
+		await _esperar(12.0)
+		s.mejoras.aplicar("vida")
+		s.mejoras.aplicar("velocidad")
+		await _despejar(s)
+		await _esperar(0.5)
+		if parasito == G.ParasiteType.AMOEBA and DisplayServer.get_name() == "headless":
+			# continuarla redibuja su cuerpo y sin pantalla no hay dibujo: eso se prueba en el aparato
+			print("parasitos: AMOEBA pelea; continuar no se puede probar sin pantalla")
+			G.god_mode = false
+			continue
+		var escena: String = G.player.scene_file_path
+		var organelos: int = G.player.serialize_loadout().size()
+		var vida: int = G.player.max_hp
+		var bajas: int = s.bajas
+		s.Partida.guardar(s)
+		s._al_menu()
+		await _esperar(2.0)
+		s.continuar()
+		await SignalBus.run_started
+		for i in 80:
+			if s.en_marcha:
+				break
+			await _esperar(0.25)
+		await _esperar(3.0)
+		print("parasitos: %s organelos %d/%d vida %d/%d bajas %d->%d en_sala %s" % [nombre, G.player.serialize_loadout().size(), organelos, G.player.max_hp, vida, bajas, s.bajas, s.sala.is_point_inside(G.player.center_body.global_position)])
+		if not s.en_marcha or G.player.scene_file_path != escena or G.player.serialize_loadout().size() != organelos \
+				or G.player.max_hp != vida or s.bajas < bajas or not s.sala.is_point_inside(G.player.center_body.global_position):
+			fallos.append(nombre + ": no se recuperó igual")
+		G.god_mode = false
+		s.Partida.borrar()
+	return "" if fallos.is_empty() else "; ".join(fallos)
+
+
+## La diaria repite arena, parásito, objetos y cartas; no toca tus preferencias ni usa tus genes.
+func _p_diaria() -> String:
+	await _menu_listo()
+	var s = get_tree().root.get_node("PortTactil/PortSurvivor")
+	s.meta.poner("arena", 0)
+	s.meta.poner("dificultad", 1)
+	s.meta.poner("g_vida", 3)
+	var huellas: Array = []
+	for vuelta in 2:
+		s.jugar_diaria()
+		await SignalBus.run_started
+		for i in 80:
+			if s.en_marcha:
+				break
+			await _esperar(0.25)
+		if not s.en_marcha or s.diaria == "":
+			return "la diaria no arrancó"
+		var d: Dictionary = s.datos_diaria(s.diaria)
+		if s.arena != d.arena or G.selected_parasite != d.parasito or s.dificultad != 0 or s.gen("g_vida") != 0:
+			return "la diaria no usa sus propios datos"
+		huellas.append([s.arena, G.selected_parasite, s.mejoras.opciones(3), s.azar.randi()])
+		s._al_menu()
+		await _esperar(2.0)
+	if huellas[0] != huellas[1]:
+		return "la diaria no se repite: %s" % [huellas]
+	if int(s.meta.leer("arena", 0)) != 0 or int(s.meta.leer("dificultad", 0)) != 1:
+		return "la diaria cambió tus preferencias"
+	# panel: foco para mando y B/Esc vuelve
+	s.ui.panel_supervivencia()
+	s.ui.panel_misiones()
+	await _esperar(0.5)
+	if get_viewport().gui_get_focus_owner() == null:
+		return "el panel no marca un botón para el mando"
+	var esc := InputEventAction.new()
+	esc.action = &"ui_cancel"
+	esc.pressed = true
+	Input.parse_input_event(esc)
+	await _esperar(0.5)
+	if not s.ui._caja.get_child(0).text == "SURVIVOR":
+		return "Esc no volvió"
+	s.ui.cerrar_panel()
+	s.meta.poner("g_vida", 0)
+	s.meta.poner("dificultad", 0)
+	# continuar en un órgano vuelve a ese órgano aunque en el menú hayas elegido otra arena
+	if not await _empezar_survivor(s, G.ParasiteType.GREEN, 8):
+		return "no arrancó el hígado"
+	G.god_mode = true
+	await _esperar(1.0)
+	s.Partida.guardar(s)
+	s._al_menu()
+	await _esperar(2.0)
+	s.meta.poner("arena", 0)
+	s.continuar()
+	await SignalBus.run_started
+	for i in 80:
+		if s.en_marcha:
+			break
+		await _esperar(0.25)
+	await _esperar(1.0)
+	if s.arena != 8 or G.level_number != 4 or not s.sala.is_point_inside(G.player.center_body.global_position) or s._reserva.size() != s.Organos.ORGANOS[4][2].size():
+		return "continuar no volvió al hígado (arena %d nivel %d)" % [s.arena, G.level_number]
+	s.Partida.borrar()
+	G.god_mode = false
+	return ""

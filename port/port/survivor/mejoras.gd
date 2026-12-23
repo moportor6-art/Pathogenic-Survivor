@@ -27,6 +27,7 @@ var niveles := {}
 var evoluciones := []
 var abierto := false
 var cartas_por_ronda := 3
+var azar := RandomNumberGenerator.new()
 var _caja: VBoxContainer
 
 
@@ -71,7 +72,11 @@ func opciones(n := 3) -> Array:
 		if not id in evoluciones and nivel(req[0]) >= CARTAS[req[0]][2] and nivel(req[1]) >= CARTAS[req[1]][2]:
 			evo.append(id)
 	var normales := CARTAS.keys().filter(func(id): return nivel(id) < CARTAS[id][2])
-	normales.shuffle()
+	for i in range(normales.size() - 1, 0, -1):
+		var k := azar.randi() % (i + 1)
+		var t = normales[i]
+		normales[i] = normales[k]
+		normales[k] = t
 	return (evo + normales).slice(0, n)
 
 

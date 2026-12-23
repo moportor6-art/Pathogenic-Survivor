@@ -8,7 +8,11 @@ const DIFICULTADES := [
 	["Difícil", 1.4, 6, 0.85, 1.5],
 	["Pesadilla", 2.0, 10, 0.7, 2.0],
 ]
-const ARENAS := [["Coliseo", "arena"], ["Cripta", "newrooms_56"], ["Llanura", "newrooms_68"], ["Laberinto", "newrooms_80"], ["Cauce", "newrooms_83"]]
+# [nombre, sala, órgano]. Órgano 0 = mezcla de enemigos de todo el juego (las cinco primeras).
+const ARENAS := [["Coliseo", "arena", 0], ["Cripta", "newrooms_56", 0], ["Llanura", "newrooms_68", 0], ["Laberinto", "newrooms_80", 0], ["Cauce", "newrooms_83", 0],
+	["Piel", "skin/hard/mp_arena", 1], ["Intestino", "intestine/medium/newrooms_142", 2], ["Estómago", "stomach/hard/newrooms_25", 3],
+	["Hígado", "liver/medium/newrooms_8", 4], ["Pulmones", "lungs/medium/newrooms_282", 5], ["Corazón", "heart/medium/newrooms_195", 6],
+	["Cerebro", "brain/medium/newrooms_249", 7]]
 # id: [nombre, descripción, nivel máximo, coste base]
 const GENES := {
 	"g_dano": ["Virulencia", "+6 % de daño", 5, 40],
@@ -91,4 +95,16 @@ func apuntar(tiempo: float, bajas: int, dificultad: int, gano: bool) -> Dictiona
 	if bajas > int(leer("record_bajas%d" % dificultad, 0)):
 		poner("record_bajas%d" % dificultad, bajas)
 		record = true
+	return {"genes": ganados, "record": record}
+
+
+## La diaria no cuenta para los récords normales: guarda la mejor marca de ese día.
+func apuntar_diaria(fecha: String, tiempo: float, bajas: int, gano: bool) -> Dictionary:
+	var ganados := int(bajas / 10.0 + tiempo / 60.0 * 2.0 + (50.0 if gano else 0.0))
+	poner("genes", genes() + ganados)
+	var record: bool = str(leer("diaria_fecha", "")) != fecha or bajas > int(leer("diaria_bajas", 0))
+	if record:
+		poner("diaria_fecha", fecha)
+		poner("diaria_bajas", bajas)
+		poner("diaria_tiempo", tiempo)
 	return {"genes": ganados, "record": record}

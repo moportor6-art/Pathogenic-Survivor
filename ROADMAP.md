@@ -28,7 +28,7 @@ con táctil, mando y teclado/ratón; cada versión trae sus pruebas y se publica
 | 0.22 | **Progresión por mapas.** Los órganos se desbloquean en cadena, estrellas de dificultad, misiones por mapa y 3 diarias. | Hecha (falta probar en teléfono) |
 | 0.23 | **Eventos en la partida.** Mercader en ciertos minutos, altar o cofre maldito y un perseguidor final. | Hecha (falta probar en teléfono) |
 | 0.24 | **Comodidades.** Editor de HUD con preajuste zurdo, daño por arma en la pausa y exportar/importar el guardado. | Hecha (falta probar en teléfono) |
+| 0.25 | **Órganos, diaria y mando.** 7 arenas de órgano, diaria con semilla, mando/teclado en menús, cooperativo local y los 7 parásitos revisados. | Hecha (falta probar en teléfono) |
 | 1.0 | **Rendimiento y pulido.** Tope de enemigos según los FPS, repaso y pruebas completas. | Tope por FPS hecho; falta tu prueba en el teléfono para cerrarla |
 
-Después de 1.0: enemigos, trampas y fondos propios de cada órgano; los 7 parásitos equilibrados; diaria con
-semilla; cooperativo local.
+Después de 1.0: equilibrio fino de parásitos y órganos con partidas reales.

@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.25.0
+- **7 arenas de órgano** (Piel a Cerebro) con sus salas, trampas, enemigos y 4 jefes. Las 5 arenas mixtas siguen igual.
+- **Dureza por órgano** ajustada: empiezas de cero en cada arena, así que la vida sube suave (+12 % por órgano).
+- **Diaria**: misma arena, parásito, oleadas y objetos para ese día, sin genes comprados.
+- **Mando y teclado** en los menús de Survivor (B/Esc vuelve; Y/Tab abre el daño en la pausa).
+- **Cooperativo local**: el parásito cooperativo funciona en Survivor.
+- Arreglos: continuar volvía a la arena elegida en el menú y no a la guardada; error al usar la bomba con enemigos recién creados.
+
 ## 0.24.1
 - Al continuar una partida ya no desaparecen los jefes vivos (con el jefe final no se podía ganar), los cofres sin recoger ni la carta pendiente.
 - Importar un respaldo ya no lo pisa lo que estaba en memoria.

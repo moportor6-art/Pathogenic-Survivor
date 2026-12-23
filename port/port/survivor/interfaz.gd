@@ -68,7 +68,7 @@ func _ready() -> void:
 	marco.add_child(_caja)
 	for c in [_hud, _aviso, _barra, _panel]:
 		c.theme = _tema
-	_ver_dano = _boton("Daño de la partida", panel_dano)
+	_ver_dano = _boton("Daño de la partida (Y)", panel_dano)
 	_ver_dano.theme = _tema
 	_ver_dano.position = Vector2(140, 40)
 	_ver_dano.visible = false
@@ -191,6 +191,10 @@ func panel_supervivencia() -> void:
 		s.duracion = s.DURACIONES[(s.DURACIONES.find(s.duracion) + 1) % s.DURACIONES.size()]
 		s.meta.poner("duracion", s.duracion)
 		panel_supervivencia()))
+	var hoy := Time.get_date_string_from_system()
+	var d: Dictionary = s.datos_diaria(hoy)
+	var marca := "  (%d bajas)" % int(s.meta.leer("diaria_bajas", 0)) if str(s.meta.leer("diaria_fecha", "")) == hoy else ""
+	_caja.add_child(_boton("Diaria: %s%s" % [Meta.ARENAS[d.arena][0], marca], s.jugar_diaria))
 	_caja.add_child(_boton("Misiones", panel_misiones))
 	_caja.add_child(_boton("Genes: %d" % s.meta.genes(), panel_genes))
 	_caja.add_child(_boton("Logros", panel_logros))
@@ -224,6 +228,31 @@ func _abrir(titulo: String) -> void:
 	_caja.add_child(HSeparator.new())
 	_panel.visible = true
 	_barra.visible = false
+	_enfocar.call_deferred()
+
+
+## Con mando o teclado: el primer botón queda marcado.
+func _enfocar() -> void:
+	if not _panel.visible or (Input.get_connected_joypads().is_empty() and OS.get_name() == "Android"):
+		return
+	for b in _caja.find_children("*", "Button", true, false):
+		if not b.is_queued_for_deletion():
+			b.grab_focus()
+			return
+
+
+## B o Esc cierran el panel; Y o Tab abren el daño en la pausa.
+func _input(event: InputEvent) -> void:
+	if _panel.visible and event.is_action_pressed(&"ui_cancel"):
+		for b in _caja.find_children("*", "Button", true, false):
+			if b.text in ["Volver", "Salir", "Dejarlo", "Cerrar"]:
+				get_viewport().set_input_as_handled()
+				b.pressed.emit()
+				return
+	if _ver_dano.visible and ((event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y) \
+			or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB)):
+		get_viewport().set_input_as_handled()
+		panel_dano()
 
 
 func _volver() -> void:

@@ -29,7 +29,21 @@ static func _hoy() -> String:
 
 
 func abierta(arena: int) -> bool:
-	return arena == 0 or bool(meta.leer("arenas_abiertas", false)) or estrellas(arena - 1) > 0
+	return arena == 0 or bool(meta.leer("arenas_abiertas", false)) or estrellas(arena) > 0 or estrellas(anterior(arena)) > 0
+
+
+## La que hay que superar: la cadena de arenas mixtas sigue igual y la de órganos sale del Coliseo.
+static func anterior(arena: int) -> int:
+	return 0 if arena == 5 else arena - 1
+
+
+## La que se abre al superar esta (para avisar).
+func abre(arena: int) -> Array:
+	var r: Array = []
+	for i in Meta.ARENAS.size():
+		if i > 0 and anterior(i) == arena:
+			r.append(Meta.ARENAS[i][0])
+	return r
 
 
 func estrellas(arena: int) -> int:
