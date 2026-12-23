@@ -37,7 +37,7 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: APK de prueba
         run: |
-          curl -sSfL -o port.pck https://raw.githubusercontent.com/${{ github.repository }}/diag/windows/PathogenicSurvivor.pck
+          curl -sSfL -o port.pck https://raw.githubusercontent.com/${{ github.repository }}/builds/windows/PathogenicSurvivor.pck
           python3 tools/apk_preparar.py port.pck godot/platform/android/java
           keytool -genkeypair -keystore $RUNNER_TEMP/p.keystore -alias p -keyalg RSA -keysize 2048 -validity 100 -storepass temporal -keypass temporal -dname CN=prueba
           cd godot/platform/android/java

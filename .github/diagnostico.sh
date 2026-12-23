@@ -39,11 +39,7 @@ adb logcat -d > logcat.txt
 grep -E "godot   :" logcat.txt | grep -E "Port:|GANA|SCRIPT ERROR|Unable|main_menu" | cut -c1-260 | head -30
 if grep -q "Port: juego montado desde" logcat.txt && ! grep -q "GANA EL ORIGINAL" logcat.txt && [ -n "$(adb shell pidof $P)" ]; then
   echo "DIAG_OK: manda el port"
-  for n in $(seq 1 30); do adb logcat -d > logcat.txt; grep -qE "Port: (al día|fallo de red|sin conexión)" logcat.txt && break; sleep 10; done
-  echo "RED: $(adb shell ping -c 1 -W 5 raw.githubusercontent.com 2>&1 | head -2 | tr '\n' ' ')"
-  grep -E "godot   : (Port:|.*SSL|.*HTTP)|Skipped [0-9]+ frames|ANR in" logcat.txt | cut -c1-200 | tail -50; adb shell top -H -b -n 1 | head -25
-  grep -qE "Port: al día" logcat.txt && echo "DIAG_OK: actualizador conecta" || { echo "DIAG_FALLA actualizador"; exit 1; }
+  # El actualizador no se prueba aquí: SwiftShader deja de dibujar y se para el juego.
 else
   echo "DIAG_FALLA port"; grep -E "godot   :|Godot   :|Fatal" logcat.txt | grep -vE "translation|Loading resource" | cut -c1-260 | tail -60; exit 1
 fi
-# sin dibujar
