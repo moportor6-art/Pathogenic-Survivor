@@ -114,6 +114,58 @@ func _p_partida() -> String:
 	return ""
 
 
+## Modo survivor: te mete en la arena, salen oleadas, matas solo, subes de nivel y los cuatro jefes aparecen.
+func _p_survivor() -> String:
+	await _menu_listo()
+	SignalBus.enemy_died.connect(func(_e): _muertes += 1)
+	G.selected_parasite = G.ParasiteType.GREEN
+	G.skip_bodymap_anim = true
+	RunSaveManager.is_loading_run = false
+	G.reset()
+	G.god_mode = true
+	G.rng_seed = "PRUEBA01"
+	get_tree().change_scene_to_file("res://scn/main.tscn")
+	await SignalBus.run_started
+	var s = get_tree().root.get_node("PortTactil/PortSurvivor")
+	for i in 40:
+		if s.en_marcha:
+			break
+		await _esperar(0.5)
+	if not s.en_marcha:
+		return "el modo survivor no arrancó"
+	if not s.sala.is_point_inside(G.player.center_body.global_position):
+		return "el jugador no está en la arena"
+	G.player.max_hp = 999  # la prueba no juega a esquivar
+	G.player.hp = 999
+	var nivel: int = G.player.level
+	var jefes_vistos := {}
+	var t := 0.0
+	while t < 150.0 and s.en_marcha:
+		await _esperar(1.0)
+		t += 1.0
+		for n in G.level_generator.get_children():
+			if n.is_in_group("boss"):
+				jefes_vistos[n.scene_file_path.get_file()] = true
+		if G.editor.active:
+			for b in G.editor.mutation_buttons:
+				if b.is_visible_in_tree():
+					b.pressed.emit()
+					break
+			await _esperar(1.0)
+			if G.editor.active:
+				G.editor.animate_close(true)
+		if int(t) % 30 == 0:
+			print("survivor: t=%d reloj=%d muertes=%d nivel=%d vivos=%d jefes=%s" % [t, s.tiempo, _muertes, G.player.level, s._vivos.size(), jefes_vistos.keys()])
+	print("survivor: FIN t=%d marcha=%s sala=%s jug=%s muerto=%s escena=%s adn=%s nivel=%d editor=%s sala_actual=%s gotas=%d" % [t, s.en_marcha, is_instance_valid(s.sala), is_instance_valid(G.player), G.player.dead if is_instance_valid(G.player) else null, get_tree().current_scene.scene_file_path, G.player.dna, G.player.level, G.editor.active, G.current_room, G.level_generator.get_children().filter(func(n): return "Dna" in str(n.name) or "dna" in str(n.scene_file_path)).size()])
+	if _muertes < 10:
+		return "solo murieron %d enemigos" % _muertes
+	if G.player.level <= nivel:
+		return "no subió de nivel"
+	if jefes_vistos.size() < 4:
+		return "solo salieron %d jefes: %s" % [jefes_vistos.size(), jefes_vistos.keys()]
+	return ""
+
+
 ## Apuntado automático: sin tocar nada, apunta y mata; y los paneles se apartan de la cámara.
 func _p_auto() -> String:
 	await _menu_listo()

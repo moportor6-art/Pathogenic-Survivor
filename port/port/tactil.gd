@@ -39,6 +39,10 @@ func _ready() -> void:
 	_dibujo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dibujo.draw.connect(_pintar)
 	add_child(_dibujo)
+	# Aquí y no como autoload propio: así llega por el actualizador sin reinstalar.
+	var survivor: Node = load("res://port/survivor.gd").new()
+	survivor.name = "PortSurvivor"
+	add_child.call_deferred(survivor)
 	if activo:
 		get_tree().node_added.connect(_al_entrar)
 

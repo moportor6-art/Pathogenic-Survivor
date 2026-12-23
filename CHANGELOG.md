@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.3.0 · Modo Survivor
+- Botón "Modo: SURVIVOR / CLÁSICO" en el menú principal y en la selección de parásito.
+- Arena cerrada, oleadas que crecen, reloj de 20 min, jefes en el 5, 10 y 15 y jefe final; si lo matas, ganas.
+- El ADN llega solo y sube de nivel más seguido: eliges mutación sin salir de la partida. Una cura por minuto.
+- La partida survivor no se guarda (y al empezarla se borra la partida clásica guardada).
+
 ## 0.2.5 · Apuntado automático y hueco para la cámara
 - Táctil: sin dedo en el stick derecho, apunta y dispara al enemigo visible más cercano. Botón "Auto" para quitarlo.
 - Android: los iconos de selección, el minimapa, las estadísticas y los botones se apartan de la cámara.
