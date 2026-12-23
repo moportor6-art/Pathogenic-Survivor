@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.2.5 · Apuntado automático y hueco para la cámara
+- Táctil: sin dedo en el stick derecho, apunta y dispara al enemigo visible más cercano. Botón "Auto" para quitarlo.
+- Android: los iconos de selección, el minimapa, las estadísticas y los botones se apartan de la cámara.
+
 ## 0.2.4 · Arreglo: se cerraba al cargar el juego en Android
 - En Android los archivos de `pathogenic.pck` tapaban los del port (sin Sentry/Steam/video de reemplazo, los
   scripts del juego no compilaban). Ahora el port va como `port.pck` principal, igual que en PC.

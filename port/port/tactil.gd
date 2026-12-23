@@ -17,13 +17,17 @@ const BOTONES := [
 	[&"interact", "Usar", Vector2(-480, -560), 52],
 	[&"editor", "Organelos", Vector2(-110, 90), 50],
 	[&"pause", "Pausa", Vector2(-250, 90), 44],
+	[&"port_auto", "Auto", Vector2(-390, 90), 44],  # enciende/apaga el apuntado automático
 ]
+const MARGEN_CAMARA := 110.0  # px del viewport: hueco mínimo para la cámara en Android
 
 var activo := false        # hay pantalla táctil (o --tactil)
 var _visible_juego := false
 var _sticks := {}          # índice de toque -> {lado, centro, pos}
 var _botones_toque := {}   # índice de toque -> acción
 var _dibujo: Control
+var auto_apuntar := true
+var _auto_activo := false   # las acciones de apuntado las está pulsando el automático
 
 
 func _ready() -> void:
@@ -35,6 +39,52 @@ func _ready() -> void:
 	_dibujo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dibujo.draw.connect(_pintar)
 	add_child(_dibujo)
+	if activo:
+		get_tree().node_added.connect(_al_entrar)
+
+
+## Hueco (izquierda, derecha) que hay que dejar libre por la cámara del teléfono, en px del viewport.
+func margen_camara() -> Vector2:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--borde="):  # pruebas
+			return Vector2.ONE * float(a.substr(8))
+	if OS.get_name() != "Android":
+		return Vector2.ZERO
+	var zona := DisplayServer.get_display_safe_area()
+	var ventana := DisplayServer.window_get_size()
+	var escala := maxf(get_viewport().get_final_transform().get_scale().x, 0.01)
+	var izq := zona.position.x / escala
+	var der := maxf(ventana.x - zona.end.x, 0) / escala
+	# La cámara puede quedar a cualquier lado según cómo se gire el teléfono.
+	return Vector2(maxf(izq, MARGEN_CAMARA), maxf(der, MARGEN_CAMARA))
+
+
+## Paneles del juego pegados a los bordes: se meten hacia dentro al aparecer.
+func _al_entrar(n: Node) -> void:
+	if not n is Control:
+		return
+	var padre := String(n.get_parent().name)
+	var lado := 0
+	if (n.name == &"MarginContainer" and padre == "LoadoutMenu") or n.name == &"PlayerMinimap" \
+			or (n.name == &"Stats" and padre == "CanvasLayer2"):
+		lado = -1
+	elif n.name == &"ChallengeMargin":
+		lado = 1
+	if lado != 0:
+		_apartar.call_deferred(n, lado)
+
+
+func _apartar(c: Control, lado: int) -> void:
+	if not is_instance_valid(c) or c.has_meta(&"port_apartado"):
+		return
+	c.set_meta(&"port_apartado", true)
+	var m := margen_camara()
+	if lado < 0:
+		var ancho := c.offset_right - c.offset_left
+		c.offset_left += m.x
+		c.offset_right = c.offset_left + ancho
+	else:
+		c.offset_right -= m.y
 
 
 func en_partida() -> bool:
@@ -55,7 +105,58 @@ func _process(_delta: float) -> void:
 			_soltar_todo()
 	_dibujo.visible = v
 	if v:
+		_apuntado_automatico()
 		_dibujo.queue_redraw()
+
+
+## Sin dedo en el stick derecho: apunta (y por tanto dispara) al enemigo vivo más cercano en pantalla.
+func _apuntado_automatico() -> void:
+	for s in _sticks.values():
+		if s.lado == "apuntar":
+			_auto_activo = false  # manda el dedo
+			return
+	var objetivo = _enemigo_cercano() if auto_apuntar else null
+	if objetivo == null:
+		_dejar_de_apuntar()
+		return
+	_modo_mando()
+	_auto_activo = true
+	var v: Vector2 = (objetivo - G.player.center_body.global_position).normalized()
+	var fuerza := [maxf(-v.x, 0), maxf(v.x, 0), maxf(-v.y, 0), maxf(v.y, 0)]
+	for k in 4:
+		if fuerza[k] > 0.01:
+			Input.action_press(APUNTAR[k], fuerza[k])
+		else:
+			Input.action_release(APUNTAR[k])
+
+
+func _dejar_de_apuntar() -> void:
+	if _auto_activo:
+		_auto_activo = false
+		for a in APUNTAR:
+			Input.action_release(a)
+
+
+## Posición del enemigo vivo y visible más cercano, o null.
+func _enemigo_cercano() -> Variant:
+	var desde: Vector2 = G.player.center_body.global_position
+	var mejor = null
+	var d := INF
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if not e is Node2D or not e.is_visible_in_tree() or e.get("dead") == true:
+			continue
+		var cuerpo = e.get_aim_body() if e.has_method(&"get_aim_body") else e
+		if not is_instance_valid(cuerpo):
+			continue
+		var p: Vector2 = cuerpo.global_position
+		var en_pantalla: Vector2 = cuerpo.get_viewport().get_canvas_transform() * p
+		if not cuerpo.get_viewport_rect().has_point(en_pantalla):
+			continue
+		var dd := desde.distance_squared_to(p)
+		if dd < d:
+			d = dd
+			mejor = p
+	return mejor
 
 
 func _tam() -> Vector2:
@@ -65,7 +166,7 @@ func _tam() -> Vector2:
 func _pos_boton(b: Array) -> Vector2:
 	var t := _tam()
 	var p: Vector2 = b[2]
-	return Vector2(t.x + p.x, (t.y + p.y) if p.y < 0 else p.y)
+	return Vector2(t.x + p.x - margen_camara().y, (t.y + p.y) if p.y < 0 else p.y)
 
 
 func _input(event: InputEvent) -> void:
@@ -92,6 +193,9 @@ func _tocar(i: int, p: Vector2) -> void:
 	_modo_mando()
 	for b in BOTONES:
 		if p.distance_to(_pos_boton(b)) <= b[3] * 1.25:
+			if b[0] == &"port_auto":
+				auto_apuntar = not auto_apuntar
+				return
 			_botones_toque[i] = b[0]
 			Input.action_press(b[0])
 			if b[0] == &"pause" or b[0] == &"editor":  # estas abren menús: un toque basta
@@ -151,6 +255,7 @@ func _inyectar_accion(a: StringName) -> void:
 
 
 func _soltar_todo() -> void:
+	_auto_activo = false
 	for a in MOVER + APUNTAR:
 		Input.action_release(a)
 	for a in _botones_toque.values():
@@ -168,7 +273,7 @@ func _pintar() -> void:
 		_dibujo.draw_circle(s.pos, 46, Color(1, 1, 1, 0.35))
 	for b in BOTONES:
 		var p := _pos_boton(b)
-		var pulsado: bool = b[0] in _botones_toque.values()
+		var pulsado: bool = b[0] in _botones_toque.values() or (b[0] == &"port_auto" and auto_apuntar)
 		_dibujo.draw_circle(p, b[3], Color(1, 1, 1, 0.30 if pulsado else 0.14))
 		_dibujo.draw_arc(p, b[3], 0, TAU, 40, c, 3.0)
 		var tam := 22

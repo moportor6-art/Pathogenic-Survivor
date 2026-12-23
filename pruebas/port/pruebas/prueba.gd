@@ -114,6 +114,40 @@ func _p_partida() -> String:
 	return ""
 
 
+## Apuntado automático: sin tocar nada, apunta y mata; y los paneles se apartan de la cámara.
+func _p_auto() -> String:
+	await _menu_listo()
+	SignalBus.enemy_died.connect(func(_e): _muertes += 1)
+	G.selected_parasite = G.ParasiteType.GREEN
+	G.skip_bodymap_anim = true
+	RunSaveManager.is_loading_run = false
+	G.reset()
+	G.god_mode = true
+	G.rng_seed = "PRUEBA01"
+	get_tree().change_scene_to_file("res://scn/main.tscn")
+	await SignalBus.run_started
+	await _esperar(2.0)
+	var panel = get_tree().current_scene.find_child("PlayerMinimap", true, false)
+	if panel == null or panel.offset_left < 99.0:
+		return "el minimapa no se apartó del borde"
+	var lg = G.level_generator
+	var hechas := 0
+	for sala in lg.rooms:
+		if hechas >= 3 or not is_instance_valid(sala) or sala == lg.start_room or sala == lg.boss_room:
+			continue
+		G.player.teleport(Transform2D(0.0, sala.get_random_point()))
+		G.main.reset_camera_pos()
+		await _esperar(0.3)
+		if sala.has_method("enter"):
+			sala.enter()
+		await _esperar(20.0)
+		hechas += 1
+	print("auto: enemigos muertos: %d" % _muertes)
+	if _muertes < 5:
+		return "sin tocar nada solo mató %d enemigos" % _muertes
+	return ""
+
+
 ## Controles táctiles: con toques simulados el parásito se mueve y apunta como con un mando.
 func _p_tactil() -> String:
 	await _menu_listo()
