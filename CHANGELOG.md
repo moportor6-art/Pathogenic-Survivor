@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.17.1 · El actualizador ya funciona en Android
+- La APK no pedía permiso de internet, así que nunca encontraba versiones nuevas. Hay que instalar la APK nueva una vez.
+- Botón «Buscar actualización» en el menú principal, con la versión a la vista.
+- Al instalar una app más nueva se descarta la capa vieja.
+
 ## 0.17.0 · Supervivencia completa (etapas 0.4 a 0.17)
 - 0.4 Cartas de mejora: 10 pasivas, eliges 1 de 3 cada tanto.
 - 0.5 HUD: barra de 20 min, cuenta atrás al jefe, vida del jefe, mejoras y flechas a cofres y objetos.

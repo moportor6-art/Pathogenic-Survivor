@@ -39,6 +39,8 @@ adb logcat -d > logcat.txt
 grep -E "godot   :" logcat.txt | grep -E "Port:|GANA|SCRIPT ERROR|Unable|main_menu" | cut -c1-260 | head -30
 if grep -q "Port: juego montado desde" logcat.txt && ! grep -q "GANA EL ORIGINAL" logcat.txt && [ -n "$(adb shell pidof $P)" ]; then
   echo "DIAG_OK: manda el port"
+  grep -E "Port: (al día|sin conexión|versión)" logcat.txt
+  grep -qE "Port: al día" logcat.txt && echo "DIAG_OK: actualizador conecta" || { echo "DIAG_FALLA actualizador"; exit 1; }
 else
   echo "DIAG_FALLA port"; grep -E "godot   :|Godot   :|Fatal" logcat.txt | grep -vE "translation|Loading resource" | cut -c1-260 | tail -60; exit 1
 fi

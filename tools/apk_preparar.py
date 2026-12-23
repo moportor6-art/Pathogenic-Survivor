@@ -22,6 +22,12 @@ def main(port_pck, java):
     if "noCompress 'pck'" not in g:   # sin comprimir: el motor salta dentro del pck
         assert 'aaptOptions {' in g
         open(gradle, 'w').write(g.replace('aaptOptions {', "aaptOptions {\n            noCompress 'pck'", 1))
+    # La plantilla no pide internet (lo añade el exportador, que aquí no se usa): sin él el actualizador no conecta.
+    manifiesto = os.path.join(app, 'src', 'main', 'AndroidManifest.xml'); x = open(manifiesto, encoding='utf-8').read()
+    if 'android.permission.INTERNET' not in x:
+        assert '<application' in x
+        open(manifiesto, 'w', encoding='utf-8').write(x.replace('<application',
+            '<uses-permission android:name="android.permission.INTERNET" />\n\n    <application', 1))
     args = ['--main-pack', 'res://port.pck', '--xr_mode_regular', '--xr-mode', 'off', '--fullscreen', '--background_color', '#000000']
     cl = struct.pack('<I', len(args)) + b''.join(struct.pack('<I', len(a.encode())) + a.encode() for a in args)
     open(os.path.join(assets, '_cl_'), 'wb').write(cl)

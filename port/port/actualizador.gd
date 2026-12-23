@@ -14,6 +14,7 @@ var _texto: Label
 var _botones: HBoxContainer
 var _manifiesto := {}
 var _revisado := false
+var _boton: Button          # «Buscar actualización», siempre a la vista en el menú principal
 
 
 static func version_app() -> String:
@@ -50,11 +51,39 @@ func _ready() -> void:
 	_http.use_threads = true
 	add_child(_http)
 	get_tree().scene_changed.connect(_al_cambiar_escena)
+	# Una capa más vieja que la app (tras instalar una APK o exe nuevos) taparía lo nuevo: fuera.
+	if compara(version_actual(), version_app()) < 0:
+		DirAccess.remove_absolute(CAPA)
+		DirAccess.remove_absolute(INFO)
+		OS.set_restart_on_exit(true, OS.get_cmdline_args())
+		get_tree().quit()
+		return
+	_boton = Button.new()
+	_boton.text = "Buscar actualización  ·  v" + version_actual()
+	_boton.add_theme_font_size_override("font_size", 30)
+	_boton.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_boton.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_boton.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_boton.offset_left = -130
+	_boton.offset_right = -130  # lejos de la cámara del teléfono
+	_boton.offset_top = -24
+	_boton.offset_bottom = -24
+	_boton.custom_minimum_size = Vector2(0, 72)
+	_boton.pressed.connect(revisar.bind(true))
+	_boton.visible = false
+	add_child(_boton)
 	print("Port: versión ", version_actual(), " (app ", version_app(), ")")
 	# el menú es la escena de arranque (no emite scene_changed): se mira también al empezar
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_al_cambiar_escena()
+
+
+func _process(_delta: float) -> void:
+	if _boton:
+		var e := get_tree().current_scene
+		_boton.visible = e != null and e.scene_file_path.ends_with("main_menu.tscn") \
+				and (_panel == null or not _panel.visible)
 
 
 func _al_cambiar_escena() -> void:
@@ -90,16 +119,22 @@ func _bajar(nombre: String, destino := "") -> PackedByteArray:
 	return FileAccess.get_file_as_bytes(destino) if destino != "" else r[3]
 
 
-func revisar() -> void:
+func revisar(a_mano := false) -> void:
+	if a_mano:
+		_mostrar("Buscando actualización…", [])
 	var b := await _bajar("manifest.json")
 	var m = JSON.parse_string(b.get_string_from_utf8()) if b.size() else null
 	if not (m is Dictionary) or not m.has("latest"):
 		print("Port: sin conexión con el actualizador")
+		if a_mano:
+			_mostrar("No se pudo conectar. Revisa tu internet.", [["Cerrar", _cerrar]])
 		return
 	_manifiesto = m
 	var ultima := str(m.latest)
 	if compara(ultima, version_actual()) <= 0:
 		print("Port: al día (", version_actual(), ")")
+		if a_mano:
+			_mostrar("Ya tienes la última versión (%s)." % version_actual(), [["Cerrar", _cerrar]])
 		return
 	if compara(str(m.get("app_min", "0")), version_app()) > 0:
 		var url := str(m.get("app_url", {}).get(plataforma(), ""))
@@ -107,6 +142,7 @@ func revisar() -> void:
 		return
 	var capa = m.get("layers", {}).get(ultima, {}).get(plataforma(), {})
 	if not (capa is Dictionary) or not capa.has("file"):
+		_cerrar()
 		return
 	_mostrar("Pathogenic Survivor %s\n%s\n\nDescarga: %.1f MB" % [ultima, str(m.get("notes", "")), float(capa.get("size", 0)) / 1048576.0],
 		[["Actualizar", actualizar], ["Luego", _cerrar]])
