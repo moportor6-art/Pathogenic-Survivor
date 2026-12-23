@@ -1,5 +1,8 @@
 # Cambios
 
+## 0.17.2
+- La búsqueda de actualización ya no se queda colgada si la red falla.
+
 ## 0.17.1 · El actualizador ya funciona en Android
 - La APK no pedía permiso de internet, así que nunca encontraba versiones nuevas. Hay que instalar la APK nueva una vez.
 - Botón «Buscar actualización» en el menú principal, con la versión a la vista.

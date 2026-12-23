@@ -49,6 +49,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_http = HTTPRequest.new()
 	_http.use_threads = true
+	_http.timeout = 90.0  # sin esto, una red colgada deja «Buscando…» para siempre
 	add_child(_http)
 	get_tree().scene_changed.connect(_al_cambiar_escena)
 	# Una capa más vieja que la app (tras instalar una APK o exe nuevos) taparía lo nuevo: fuera.
@@ -115,6 +116,7 @@ func _bajar(nombre: String, destino := "") -> PackedByteArray:
 	var r: Array = await _http.request_completed
 	_http.download_file = ""
 	if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] != 200:
+		print("Port: fallo de red, resultado ", r[0], " código ", r[1])
 		return PackedByteArray()
 	return FileAccess.get_file_as_bytes(destino) if destino != "" else r[3]
 
@@ -122,6 +124,7 @@ func _bajar(nombre: String, destino := "") -> PackedByteArray:
 func revisar(a_mano := false) -> void:
 	if a_mano:
 		_mostrar("Buscando actualización…", [])
+	print("Port: buscando actualización en ", _url("manifest.json"))
 	var b := await _bajar("manifest.json")
 	var m = JSON.parse_string(b.get_string_from_utf8()) if b.size() else null
 	if not (m is Dictionary) or not m.has("latest"):
