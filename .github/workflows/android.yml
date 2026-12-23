@@ -43,7 +43,10 @@ jobs:
 
       - name: Compilar el motor (arm64)
         if: steps.cache.outputs.cache-hit != 'true'
-        run: cd godot && scons -j4 platform=android target=template_release arch=arm64 production=yes
+        run: |
+          cd godot
+          python3 misc/scripts/install_swappy_android.py
+          scons -j4 platform=android target=template_release arch=arm64 production=yes
 
       - name: Port dentro de la APK
         run: |
