@@ -150,6 +150,9 @@ func _p_survivor() -> String:
 		for n in G.level_generator.get_children():
 			if n.is_in_group("boss"):
 				jefes_vistos[n.scene_file_path.get_file()] = true
+		if get_tree().paused and s.ui._panel.visible and not s.mejoras.abierto:  # mercader o cofre maldito
+			var botones: Array = s.ui._caja.get_children().filter(func(b): return b is Button)
+			botones[-1].pressed.emit()
 		if s.mejoras.abierto:
 			cartas += 1
 			s.mejoras.elegir(s.mejoras.opciones(1)[0])
@@ -443,3 +446,167 @@ func _p_mutacion() -> String:
 	if G.player.mutations.size() <= antes:
 		return "«Aprender» no aplicó la mutación"
 	return ""
+
+
+## 0.20–0.24: pausa, guardar y continuar, duración, mercader, perseguidor, editor de HUD y respaldo.
+func _p_guardado() -> String:
+	await _menu_listo()
+	G.selected_parasite = G.ParasiteType.GREEN
+	G.skip_bodymap_anim = true
+	RunSaveManager.is_loading_run = false
+	var s = get_tree().root.get_node("PortTactil/PortSurvivor")
+	s.Partida.borrar()
+	s.meta.poner("duracion", 900.0)
+	s.duracion = 900.0
+	G.reset()
+	G.rng_seed = "PRUEBA01"
+	get_tree().change_scene_to_file("res://scn/main.tscn")
+	await SignalBus.run_started
+	for i in 40:
+		if s.en_marcha:
+			break
+		await _esperar(0.5)
+	if not s.en_marcha or absf(s.siguiente_jefe() - 225.0) > 30.0:
+		return "duración de 15 min no aplicada (%s)" % s.siguiente_jefe()
+	G.god_mode = true
+	await _esperar(2.0)
+	G.editor.level_up()
+	await _esperar(5.0)
+	G.editor.mutation_buttons[0].pressed.emit()
+	await _esperar(1.0)
+	G.editor.get_node("%ConfirmButton").pressed.emit()
+	await _esperar(3.0)
+	G.editor.pending_level_ups = 0
+	if G.editor.active:
+		G.editor.animate_close(true)
+		await _esperar(3.0)
+	get_tree().paused = false
+	var antes: float = s.tiempo
+	get_tree().paused = true
+	await _esperar(2.0)
+	if s.tiempo - antes > 0.5 * s.ritmo:
+		return "el reloj corre en pausa"
+	if not s.hay_partida():
+		return "la pausa no guardó la partida"
+	get_tree().paused = false
+	s.mejoras.aplicar("dano")
+	s.bajas = 100
+	s._proxima_carta = 500
+	s.maldicion = 1
+	s.tiempo = 250.0
+	s.panel_mercader()
+	s.comprar("escudo", 40)
+	if s.gastado != 40 or s.puntos() != 60:
+		return "el mercader no cobró (%d)" % s.gastado
+	s.ui.cerrar_panel()
+	get_tree().paused = false
+	await _esperar(1.0)
+	var nivel: int = G.player.level
+	var mutaciones: int = G.player.mutations.size()
+	var armadura: int = G.player.armor
+	var vida: int = G.player.max_hp
+	s.Partida.guardar(s)
+	if s.resumen_dano().is_empty():
+		print("guardado: sin daño registrado todavía")
+	s._al_menu()
+	await _esperar(3.0)
+	var lista = get_tree().current_scene.get_node("%MainButtons")
+	if lista.get_node_or_null("PortContinuar") == null or not lista.get_node("PortContinuar").visible:
+		return "no salió «Seguir Survivor»"
+	s.continuar()
+	await SignalBus.run_started
+	for i in 60:
+		if s.en_marcha:
+			break
+		await _esperar(0.5)
+	await _esperar(1.0)
+	if not s.en_marcha:
+		return "no continuó"
+	print("guardado: nivel %d/%d mut %d/%d armadura %d/%d vida %d/%d bajas %d t %d" % [G.player.level, nivel, G.player.mutations.size(), mutaciones, G.player.armor, armadura, G.player.max_hp, vida, s.bajas, s.tiempo])
+	if G.player.mutations.size() != mutaciones or G.player.level < nivel or G.player.max_hp != vida or G.player.armor != armadura:
+		return "el cuerpo no se recuperó igual"
+	if s.bajas < 100 or s.mejoras.nivel("dano") != 1 or s.tiempo < 250.0 or s.gastado != 40 or s.maldicion != 1 or s.duracion != 900.0:
+		return "el modo no se recuperó igual"
+	# daño, perseguidor y final
+	G.god_mode = true
+	await _esperar(6.0)
+	print("guardado: daño ", s.resumen_dano())
+	await _despejar(s)
+	s.sin_fin = true
+	s.tiempo = 1030.0
+	await _esperar(1.0)
+	if not is_instance_valid(s._perseguidor):
+		return "no apareció el perseguidor"
+	var d0: float = s._perseguidor.global_position.distance_to(G.player.center_body.global_position)
+	await _despejar(s)
+	await _esperar(2.0)
+	if s._perseguidor.global_position.distance_to(G.player.center_body.global_position) >= d0:
+		return "el perseguidor no se acerca %s -> %s pausa=%s editor=%s t=%s" % [d0, s._perseguidor.global_position.distance_to(G.player.center_body.global_position), get_tree().paused, G.editor.active, s._perseguidor._t]
+	# arenas en cadena
+	s.meta.poner("estrellas_0", 0)
+	s.meta.poner("arenas_abiertas", false)
+	if s.progreso.abierta(1):
+		return "la arena 2 debía estar cerrada"
+	s.sin_fin = false
+	s.arena = 0
+	await _despejar(s)
+	s.tiempo = 460.0
+	await _esperar(1.0)
+	if not s.progreso.abierta(1):
+		return "media partida no abrió la siguiente arena (arena %d pausa %s editor %s t %d marcha %s)" % [s.arena, get_tree().paused, G.editor.active, s.tiempo, s.en_marcha]
+	# editor de controles
+	var t = get_tree().root.get_node("PortTactil")
+	var b: Array = t.BOTONES[0]
+	var p0: Vector2 = t._pos_boton(b)
+	t.editar(true)
+	var toque := InputEventScreenTouch.new()
+	toque.pressed = true
+	toque.position = p0
+	t._input_edicion(toque)
+	var arrastre := InputEventScreenDrag.new()
+	arrastre.relative = Vector2(-200, -100)
+	t._input_edicion(arrastre)
+	t.editar(false)
+	if t._pos_boton(b).distance_to(p0 + Vector2(-200, -100)) > 5.0:
+		return "el botón no se movió"
+	t.zurdo = true
+	if absf(t._pos_boton(b).x - t._tam().x) < absf(t._pos_boton(b).x):
+		return "zurdo no llevó los botones a la izquierda"
+	t.zurdo = false
+	t.desplazados = {}
+	s.meta.poner("desplazados", {})
+	# paneles caben en pantalla
+	for panel in [s.ui.panel_ajustes, s.ui.panel_supervivencia, s.ui.panel_misiones, s.ui.panel_dano, s.panel_mercader, s.panel_maldito]:
+		panel.call()
+		await _esperar(0.3)
+		var medida: Vector2 = s.ui._caja.get_parent().size
+		print("guardado: panel ", medida)
+		if medida.y > 1080.0 or medida.x > 1900.0:
+			return "un panel no cabe: %s" % medida
+	s.ui.cerrar_panel()
+	get_tree().paused = false
+	# respaldo
+	s.meta.poner("genes", 1234)
+	var n: int = s.ui.Respaldo.empaquetar()
+	s.meta.poner("genes", 1)
+	var m: int = s.ui.Respaldo.desempaquetar(s.ui.Respaldo.TMP)
+	s.meta.cfg.load(s.Meta.RUTA)
+	if n < 1 or m != n or s.meta.genes() != 1234:
+		return "respaldo: %d/%d genes %d" % [n, m, s.meta.genes()]
+	if s.ui.Respaldo.segura("../x") or s.ui.Respaldo.segura("capas/capa.json") or s.ui.Respaldo.segura("a/b.gd"):
+		return "respaldo: acepta rutas peligrosas"
+	s.Partida.borrar()
+	return ""
+
+
+## Cierra cartas y editor de mutaciones: con ellos abiertos el reloj no corre.
+func _despejar(s) -> void:
+	s._proxima_carta = 100000
+	if s.mejoras.abierto:
+		s.mejoras.reiniciar()
+	G.editor.pending_level_ups = 0
+	G.player.dna = 0
+	if G.editor.active:
+		G.editor.animate_close(true)
+		await _esperar(3.0)
+	get_tree().paused = false

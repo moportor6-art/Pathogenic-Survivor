@@ -1,8 +1,8 @@
 diff --git a/main/main.cpp b/main/main.cpp
-index 2fc62fd..6e8b3b9 100644
+index 2fc62fd..fb1257f 100644
 --- a/main/main.cpp
 +++ b/main/main.cpp
-@@ -2108,6 +2108,70 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
+@@ -2108,6 +2108,87 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
  #ifdef TOOLS_ENABLED
  		found_project = true;
  #endif
@@ -44,6 +44,23 @@ index 2fc62fd..6e8b3b9 100644
 +			if (montado && !lista.is_empty()) {
 +				// Capa del actualizador (lo que cambió desde la app base): encima de todo, reemplaza archivos.
 +				String capa = String(GLOBAL_GET("port/capa/ruta")).replace("{user}", OS::get_singleton()->get_user_data_dir());
++				// Red de seguridad: si con esta capa no se llegó al menú en dos arranques seguidos, se quita.
++				// El contador lo borra port/actualizador.gd al llegar al menú principal.
++				if (!capa.is_empty() && FileAccess::exists(capa)) {
++					const String cuenta = capa + ".intentos";
++					const int intentos = FileAccess::exists(cuenta) ? FileAccess::get_file_as_string(cuenta).to_int() : 0;
++					if (intentos >= 2) {
++						print_line("Port: la capa no dejaba arrancar; se quita.");
++						DirAccess::remove_absolute(capa);
++						DirAccess::remove_absolute(capa.get_base_dir().path_join("capa.json"));
++						DirAccess::remove_absolute(cuenta);
++					} else {
++						Ref<FileAccess> c = FileAccess::open(cuenta, FileAccess::WRITE);
++						if (c.is_valid()) {
++							c->store_string(itos(intentos + 1));
++						}
++					}
++				}
 +				if (!capa.is_empty() && FileAccess::exists(capa) && PackedData::get_singleton()->add_pack(capa, true, 0) == OK) {
 +					globals->set_setting("port/capa/montada", capa);
 +				}

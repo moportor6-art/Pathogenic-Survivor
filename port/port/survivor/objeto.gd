@@ -9,6 +9,8 @@ const TIPOS := {
 	"hielo": ["FRÍO", Color("7fd8ff")],
 	"botiquin": ["CURA", Color("6fe07a")],
 	"furia": ["FURIA", Color("ff4fd0")],
+	"mercader": ["MERCADER", Color("58e0c0")],
+	"maldito": ["MALDITO", Color("8b2fd0")],
 }
 var tipo := "cofre"
 var color := Color.WHITE
@@ -34,7 +36,7 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	var r := 90.0 + sin(_t * 4.0) * 10.0
 	draw_circle(Vector2.ZERO, r * 1.5, Color(color, 0.22))
-	if tipo == "cofre":
+	if tipo == "cofre" or tipo == "maldito":
 		draw_rect(Rect2(-r, -r * 0.7, r * 2, r * 1.4), color)
 		draw_rect(Rect2(-r, -r * 0.15, r * 2, r * 0.25), color.darkened(0.5))
 	else:

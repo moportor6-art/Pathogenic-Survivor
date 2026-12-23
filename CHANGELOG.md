@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.24.0
+- **Partidas de 15, 20 o 30 minutos** (jefes repartidos). Se guardan solas: «Seguir Survivor» en el menú, y al salir de la app queda en pausa.
+- **Arenas en cadena** (aguanta media partida para abrir la siguiente), estrellas por arena, misiones y 3 diarias. Quien ya jugaba conserva todas abiertas.
+- **Mercader** (pagas con bajas), **cofre maldito** (3 mejoras a cambio de enemigos más duros) y, en sin fin, un **depurador** que persigue.
+- **Mover botones**, modo **zurdo**, **daño por arma** en la pausa y **exportar/importar** el guardado.
+- **Red de seguridad** (con la app o el .exe nuevos): si una actualización impide llegar al menú dos veces, se quita sola.
+- Arreglo: el reloj de Survivor ya no corre en pausa.
+
 ## 0.19.0
 - Mutaciones en táctil: tocar enseña el detalle; se aprenden con «Aprender».
 - En Ajustes: activar habilidades solo y esquivar balas solo (encendidos); elegir cartas solo y moverse solo (apagados).

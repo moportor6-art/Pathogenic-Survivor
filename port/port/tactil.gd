@@ -30,6 +30,10 @@ var auto_apuntar := true
 var escala := 1.0            # tamaño de los botones
 var opacidad := 1.0
 var jefes_primero := false
+var zurdo := false           # botones a la izquierda y joystick de movimiento a la derecha
+var desplazados := {}        # acción -> cuánto se ha movido ese botón
+var editando := false
+var _arrastre := {}          # índice de toque -> acción que se arrastra
 var _auto_activo := false   # las acciones de apuntado las está pulsando el automático
 
 
@@ -110,7 +114,7 @@ func _process(_delta: float) -> void:
 		_visible_juego = v
 		if not v:
 			_soltar_todo()
-	_dibujo.visible = v
+	_dibujo.visible = v or editando
 	_dibujo.modulate.a = opacidad
 	if v:
 		_apuntado_automatico()
@@ -176,10 +180,54 @@ func _tam() -> Vector2:
 func _pos_boton(b: Array) -> Vector2:
 	var t := _tam()
 	var p: Vector2 = b[2]
-	return Vector2(t.x + p.x - margen_camara().y, (t.y + p.y) if p.y < 0 else p.y)
+	var r := Vector2(t.x + p.x - margen_camara().y, (t.y + p.y) if p.y < 0 else p.y)
+	if zurdo:
+		r.x = t.x - r.x
+	r += desplazados.get(String(b[0]), Vector2.ZERO)
+	return r.clamp(Vector2.ONE * 40.0, t - Vector2.ONE * 40.0)
+
+
+## Editor de controles: arrastra cada botón; «Listo» guarda y «Restaurar» vuelve al original.
+func editar(si: bool) -> void:
+	editando = si
+	_arrastre.clear()
+	_soltar_todo()
+	layer = 130 if si else 90
+	if not si:
+		var s = get_node("PortSurvivor")
+		s.meta.poner("desplazados", desplazados)
+	_dibujo.visible = si
+	_dibujo.queue_redraw()
+
+
+func _zona_edicion(cual: int) -> Rect2:
+	return Rect2(_tam().x * 0.5 + (-330.0 if cual == 0 else 30.0), 140, 300, 90)
+
+
+func _input_edicion(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if not event.pressed:
+			_arrastre.erase(event.index)
+		elif _zona_edicion(0).has_point(event.position):
+			editar(false)
+		elif _zona_edicion(1).has_point(event.position):
+			desplazados = {}
+		else:
+			for b in BOTONES:
+				if event.position.distance_to(_pos_boton(b)) <= b[3] * escala * 1.25:
+					_arrastre[event.index] = b
+					break
+	elif event is InputEventScreenDrag and _arrastre.has(event.index):
+		var k := String(_arrastre[event.index][0])
+		desplazados[k] = desplazados.get(k, Vector2.ZERO) + event.relative
+	_dibujo.queue_redraw()
+	get_viewport().set_input_as_handled()
 
 
 func _input(event: InputEvent) -> void:
+	if editando:
+		_input_edicion(event)
+		return
 	if not _visible_juego:
 		return
 	# El ratón emulado de los toques no debe mover la mira ni cambiar a modo ratón.
@@ -211,7 +259,7 @@ func _tocar(i: int, p: Vector2) -> void:
 			if b[0] == &"pause" or b[0] == &"editor":  # estas abren menús: un toque basta
 				_inyectar_accion(b[0])
 			return
-	var lado := "mover" if p.x < _tam().x * 0.5 else "apuntar"
+	var lado := "mover" if (p.x < _tam().x * 0.5) != zurdo else "apuntar"
 	for s in _sticks.values():
 		if s.lado == lado:
 			return
@@ -277,6 +325,13 @@ func _soltar_todo() -> void:
 func _pintar() -> void:
 	var c := Color(1, 1, 1, 0.22)
 	var fuente := ThemeDB.fallback_font
+	if editando:
+		_dibujo.draw_rect(Rect2(Vector2.ZERO, _tam()), Color(0, 0, 0, 0.75))
+		for i in 2:
+			var z := _zona_edicion(i)
+			_dibujo.draw_rect(z, Color(1, 1, 1, 0.2))
+			_dibujo.draw_string(fuente, z.position + Vector2(0, 56), ["Listo", "Restaurar"][i], HORIZONTAL_ALIGNMENT_CENTER, z.size.x, 34)
+		_dibujo.draw_string(fuente, Vector2(0, 110), "Arrastra cada botón donde quieras", HORIZONTAL_ALIGNMENT_CENTER, _tam().x, 30)
 	for s in _sticks.values():
 		_dibujo.draw_circle(s.centro, RADIO, Color(1, 1, 1, 0.10))
 		_dibujo.draw_arc(s.centro, RADIO, 0, TAU, 48, c, 3.0)

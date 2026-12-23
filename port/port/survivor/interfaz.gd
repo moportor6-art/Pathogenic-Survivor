@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Todo lo que se ve del modo survivor fuera de las cartas: barra del menú, paneles, HUD y finales.
 
 const Meta := preload("res://port/survivor/meta.gd")
+const Respaldo := preload("res://port/survivor/respaldo.gd")
 
 var s: Node                  # el modo survivor
 var _tema: Theme             # el del menú de Pathogenic: lo del port se ve como el juego
@@ -13,6 +14,7 @@ var _aviso: Label
 var _panel: CenterContainer
 var _caja: VBoxContainer
 var _serie_aviso := 0
+var _ver_dano: Button       # «Daño de la partida», solo en la pausa
 
 
 func _init() -> void:
@@ -66,7 +68,25 @@ func _ready() -> void:
 	marco.add_child(_caja)
 	for c in [_hud, _aviso, _barra, _panel]:
 		c.theme = _tema
+	_ver_dano = _boton("Daño de la partida", panel_dano)
+	_ver_dano.theme = _tema
+	_ver_dano.position = Vector2(140, 40)
+	_ver_dano.visible = false
+	add_child(_ver_dano)
 	pintar_barra()
+
+
+func _process(_delta: float) -> void:
+	_ver_dano.visible = s.en_marcha and get_tree().paused and not _panel.visible and not s.mejoras.abierto \
+			and is_instance_valid(G.editor) and not G.editor.active
+
+
+func panel_dano() -> void:
+	_abrir("DAÑO DE LA PARTIDA")
+	var lineas: Array = s.resumen_dano(8)
+	for l in lineas if lineas else ["Todavía no has hecho daño"]:
+		_caja.add_child(_texto(l, 28))
+	_caja.add_child(_boton("Cerrar", cerrar_panel))
 
 
 func _boton(texto: String, accion: Callable, tam := 30) -> Button:
@@ -96,7 +116,7 @@ func pintar_barra() -> void:
 	_barra.add_child(_boton("Modo: SURVIVOR" if s.modo else "Modo: CLÁSICO", s.cambiar_modo))
 	if s.modo:
 		_barra.add_child(_boton(Meta.DIFICULTADES[s.dificultad][0], func(): _girar("dificultad", Meta.DIFICULTADES.size())))
-		_barra.add_child(_boton("Arena: " + Meta.ARENAS[s.arena][0], func(): _girar("arena", Meta.ARENAS.size())))
+		_barra.add_child(_boton("Arena: " + Meta.ARENAS[s.arena][0], _girar_arena))
 		_barra.add_child(_boton("Genes: %d" % m.genes(), panel_genes))
 		_barra.add_child(_boton("Logros", panel_logros))
 	_barra.add_child(_boton("Ajustes", panel_ajustes))
@@ -126,7 +146,7 @@ func _meter_en_menu() -> bool:
 		return false
 	var jugar := _lista.get_node_or_null("PlayButton")
 	var pos: int = jugar.get_index() + 1 if jugar else 0
-	for par in [["PortModo", s.cambiar_modo], ["PortSupervivencia", _abrir_segun_modo]]:
+	for par in [["PortContinuar", s.continuar], ["PortModo", s.cambiar_modo], ["PortSupervivencia", _abrir_segun_modo]]:
 		var b := _boton("", par[1])
 		b.remove_theme_font_size_override("font_size")  # el mismo tamaño que los del juego
 		b.custom_minimum_size = Vector2.ZERO
@@ -143,6 +163,9 @@ func _pintar_menu() -> void:
 		return
 	var modo := _lista.get_node_or_null("PortModo")
 	if modo:
+		var c := _lista.get_node("PortContinuar")
+		c.text = "Seguir Survivor"
+		c.visible = s.hay_partida()
 		modo.text = "Modo: Survivor" if s.modo else "Modo: Clásico"
 		_lista.get_node("PortSupervivencia").text = "Survivor" if s.modo else "Ajustes táctiles"
 
@@ -161,9 +184,14 @@ func panel_supervivencia() -> void:
 	_caja.add_child(_boton(Meta.DIFICULTADES[s.dificultad][0], func():
 		_girar("dificultad", Meta.DIFICULTADES.size())
 		panel_supervivencia()))
-	_caja.add_child(_boton("Arena: " + Meta.ARENAS[s.arena][0], func():
-		_girar("arena", Meta.ARENAS.size())
+	_caja.add_child(_boton("Arena: %s  %s" % [Meta.ARENAS[s.arena][0], "★".repeat(s.progreso.estrellas(s.arena))], func():
+		_girar_arena()
 		panel_supervivencia()))
+	_caja.add_child(_boton("Duración: %d min" % int(s.duracion / 60.0), func():
+		s.duracion = s.DURACIONES[(s.DURACIONES.find(s.duracion) + 1) % s.DURACIONES.size()]
+		s.meta.poner("duracion", s.duracion)
+		panel_supervivencia()))
+	_caja.add_child(_boton("Misiones", panel_misiones))
 	_caja.add_child(_boton("Genes: %d" % s.meta.genes(), panel_genes))
 	_caja.add_child(_boton("Logros", panel_logros))
 	_caja.add_child(_boton("Ajustes", panel_ajustes))
@@ -174,6 +202,18 @@ func panel_supervivencia() -> void:
 
 func cerrar_panel() -> void:
 	_panel.visible = false
+
+
+func _en_dos_columnas() -> void:
+	var rejilla := GridContainer.new()
+	rejilla.columns = 2
+	rejilla.add_theme_constant_override("h_separation", 12)
+	rejilla.add_theme_constant_override("v_separation", 12)
+	var botones := _caja.get_children().filter(func(c): return c is Button)
+	for b in botones:
+		_caja.remove_child(b)
+		rejilla.add_child(b)
+	_caja.add_child(rejilla)
 
 
 func _abrir(titulo: String) -> void:
@@ -191,6 +231,32 @@ func _volver() -> void:
 	pintar_barra()
 	if _desde_super:
 		panel_supervivencia()
+
+
+## Solo pasa por las arenas abiertas; cada una se abre aguantando media partida en la anterior.
+func _girar_arena() -> void:
+	var i: int = s.arena
+	for n in Meta.ARENAS.size():
+		i = (i + 1) % Meta.ARENAS.size()
+		if s.progreso.abierta(i):
+			break
+	if i == s.arena:
+		avisar("Aguanta media partida para abrir la siguiente arena", 2.5)
+	s.arena = i
+	s.meta.poner("arena", i)
+	pintar_barra()
+
+
+func panel_misiones() -> void:
+	var p = s.progreso
+	_abrir("MISIONES")
+	_caja.add_child(_texto("Hoy (+%d genes cada una)" % p.PREMIO_DIARIA, 30))
+	for d in p.diarias():
+		_caja.add_child(_texto("%s %s  %d/%d" % ["[X]" if p.hecha_diaria(d[0]) else "[  ]", d[2], mini(p.llevas(d[0]), d[1]), d[1]], 26))
+	_caja.add_child(_texto("%s  %s (+%d genes)" % [Meta.ARENAS[s.arena][0], "★".repeat(p.estrellas(s.arena)), p.PREMIO_ARENA], 30))
+	for m in p.POR_ARENA:
+		_caja.add_child(_texto("%s %s" % ["[X]" if p.hecha_arena(s.arena, m[0]) else "[  ]", m[2]], 26))
+	_caja.add_child(_boton("Volver", _volver))
 
 
 func panel_genes() -> void:
@@ -246,7 +312,17 @@ func panel_ajustes() -> void:
 		_caja.add_child(_boton("%s: %s" % [par[1], "SÍ" if puesto else "NO"], func():
 			a.poner(clave, not puesto)
 			panel_ajustes(), 28))
+	_caja.add_child(_boton("Controles: mover botones", func():
+		cerrar_panel()
+		t.editar(true), 28))
+	_caja.add_child(_boton("Diestro / zurdo: " + ("ZURDO" if t.zurdo else "DIESTRO"), func():
+		t.zurdo = not t.zurdo
+		m.poner("zurdo", t.zurdo)
+		panel_ajustes(), 28))
+	_caja.add_child(_boton("Exportar guardado", func(): Respaldo.exportar(avisar), 28))
+	_caja.add_child(_boton("Importar guardado", func(): Respaldo.importar(avisar), 28))
 	_caja.add_child(_boton("Volver", _volver))
+	_en_dos_columnas()
 
 
 ## Panel de final: botones = [[texto, Callable], …]
@@ -298,9 +374,9 @@ func _pintar_hud() -> void:
 	var w := 620.0
 	var barra := Rect2(cx - w / 2, 12, w, 16)
 	_hud.draw_rect(barra, Color(0, 0, 0, 0.6))
-	_hud.draw_rect(Rect2(barra.position, Vector2(w * clampf(s.tiempo / s.DURACION, 0, 1), 16)), Color("b04adf"))
+	_hud.draw_rect(Rect2(barra.position, Vector2(w * clampf(s.tiempo / s.duracion, 0, 1), 16)), Color("b04adf"))
 	for j in s.JEFES:
-		var x: float = barra.position.x + w * j[0] / s.DURACION
+		var x: float = barra.position.x + w * j[0]
 		_hud.draw_rect(Rect2(x - 3, 8, 6, 24), Color("ff5a5a"))
 	_escribir(Vector2(cx - 400, 74), "%02d:%02d   Bajas %d" % [t / 60, t % 60, s.bajas], 44, Color.WHITE, 800)
 	var falta: float = s.siguiente_jefe()

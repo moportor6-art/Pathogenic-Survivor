@@ -6,7 +6,7 @@
   "autoload/Steam": "*res://port/stubs/steam.gd",
   "port/juego/rutas": "{exe}/pathogenic.pck;{exe}/Pathogenic/pathogenic.pck;{user}/juego/pathogenic.pck;C:/Program Files (x86)/Steam/steamapps/common/Pathogenic/pathogenic.pck;D:/SteamLibrary/steamapps/common/Pathogenic/pathogenic.pck;E:/SteamLibrary/steamapps/common/Pathogenic/pathogenic.pck;{home}/.steam/steam/steamapps/common/Pathogenic/pathogenic.pck;{home}/.local/share/Steam/steamapps/common/Pathogenic/pathogenic.pck",
   "autoload/PortCarga": "*res://port/carga.gd",
-  "port/version": "0.19.0",
+  "port/version": "0.24.0",
   "port/capa/ruta": "{user}/capas/capa.pck",
   "autoload/PortActualizador": "*res://port/actualizador.gd",
   "autoload/PortTactil": "*res://port/tactil.gd"

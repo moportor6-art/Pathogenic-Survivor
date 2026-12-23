@@ -86,9 +86,16 @@ func _process(_delta: float) -> void:
 		var e := get_tree().current_scene
 		var en_menu := e != null and e.scene_file_path.ends_with("main_menu.tscn")
 		if en_menu:
+			_arranque_bueno()
 			_meter_en_menu(e)
 		_boton.visible = en_menu and not (is_instance_valid(_del_menu) and e.is_ancestor_of(_del_menu)) \
 				and (_panel == null or not _panel.visible)
+
+
+## Se llegó al menú: el contador que lleva el motor para quitar capas rotas vuelve a cero.
+func _arranque_bueno() -> void:
+	if FileAccess.file_exists(CAPA + ".intentos"):
+		DirAccess.remove_absolute(CAPA + ".intentos")
 
 
 ## Dentro de la esquina de enlaces del menú original, con el botón y el tema del juego.
