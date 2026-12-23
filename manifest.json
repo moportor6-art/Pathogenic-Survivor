@@ -1,24 +1,24 @@
 {
- "latest": "0.3.0",
+ "latest": "0.17.0",
  "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Modo Survivor: arena, oleadas, reloj de 20 min, jefes y subida de nivel",
+ "notes": "15 etapas de Supervivencia: cartas, cofres, elites, objetos, evoluciones, genes, dificultades, arenas, logros y ajustes",
  "layers": {
-  "0.3.0": {
+  "0.17.0": {
    "windows": {
-    "file": "capas/capa-0.3.0.pck",
-    "size": 60108,
-    "md5": "4811d33a9b98bd872c4411e58aad27e6"
+    "file": "capas/capa-0.17.0.pck",
+    "size": 89008,
+    "md5": "5162c74baec160cb051bdd40410ddb3b"
    },
    "android": {
-    "file": "capas/capa-0.3.0.pck",
-    "size": 60108,
-    "md5": "4811d33a9b98bd872c4411e58aad27e6"
+    "file": "capas/capa-0.17.0.pck",
+    "size": 89008,
+    "md5": "5162c74baec160cb051bdd40410ddb3b"
    }
   }
  },
- "version": "0.3.0"
+ "version": "0.17.0"
 }
