@@ -8,6 +8,7 @@
   del mando en modo disparar); botones de Esquivar, Activar, Activar 2, Usar, Organelos y Pausa. Solo en
   pantallas táctiles y durante la partida; en menús y en el editor de organelos los toques van como siempre.
 - Intro del menú más ligera (360p): `PathogenicSurvivor.pck` baja a ~46 MB.
+- Entrada en el Port Launcher (Android).
 - Icono de la app con el del juego. Prueba nueva de los controles táctiles y de elegir el pck.
 
 ## 0.1 · Base
