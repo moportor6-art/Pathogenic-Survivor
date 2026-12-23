@@ -1,11 +1,11 @@
 {
- "latest": "0.2.3",
- "app_min": "0.2.3",
+ "latest": "0.2.4",
+ "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Informe de cierres inesperados",
+ "notes": "Arreglo: la app de Android se cerraba al cargar el juego",
  "layers": {},
- "version": "0.2.3"
+ "version": "0.2.4"
 }
