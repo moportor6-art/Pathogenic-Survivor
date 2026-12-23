@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.19.0
+- Mutaciones en táctil: tocar enseña el detalle; se aprenden con «Aprender».
+- En Ajustes: activar habilidades solo y esquivar balas solo (encendidos); elegir cartas solo y moverse solo (apagados).
+- En modo Clásico vuelve a haber botón de ajustes en el menú.
+
 ## 0.18.1
 - Arreglada la ventana de «Actualizar»: salía más alta que la pantalla, sus botones quedaban fuera y tapaba el botón del menú.
 

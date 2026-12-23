@@ -22,7 +22,7 @@ con táctil, mando y teclado/ratón; cada versión trae sus pruebas y se publica
 | 0.15 | **Arenas.** Elegir entre varias salas grandes. | Hecha (falta probar en teléfono) |
 | 0.16 | **Logros de supervivencia** con premio en genes. | Hecha (falta probar en teléfono) |
 | 0.17 | **Ajustes táctiles.** Tamaño y opacidad de controles, modo de apuntado. | Hecha (falta probar en teléfono) |
-| 0.19 | **Mutaciones con confirmación (táctil).** Al subir de nivel, tocar una mutación muestra su detalle y un botón «Aprender»; hasta pulsarlo no se aplica. Permite comparar antes de elegir. | Pendiente |
+| 0.19 | **Mutaciones con confirmación (táctil).** Al subir de nivel, tocar una mutación muestra su detalle y un botón «Aprender»; hasta pulsarlo no se aplica. Permite comparar antes de elegir. Automatizaciones con interruptor: activar, esquivar, elegir cartas y moverse. | Hecha (falta probar en teléfono) |
 | 1.0 | **Rendimiento y pulido.** Tope de enemigos según los FPS, repaso y pruebas completas. | Tope por FPS hecho; falta tu prueba en el teléfono para cerrarla |
 
 Después de 1.0: enemigos, trampas y fondos propios de cada órgano; los 7 parásitos equilibrados; diaria con

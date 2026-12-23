@@ -126,7 +126,7 @@ func _meter_en_menu() -> bool:
 		return false
 	var jugar := _lista.get_node_or_null("PlayButton")
 	var pos: int = jugar.get_index() + 1 if jugar else 0
-	for par in [["PortModo", s.cambiar_modo], ["PortSupervivencia", panel_supervivencia]]:
+	for par in [["PortModo", s.cambiar_modo], ["PortSupervivencia", _abrir_segun_modo]]:
 		var b := _boton("", par[1])
 		b.remove_theme_font_size_override("font_size")  # el mismo tamaño que los del juego
 		b.custom_minimum_size = Vector2.ZERO
@@ -144,8 +144,15 @@ func _pintar_menu() -> void:
 	var modo := _lista.get_node_or_null("PortModo")
 	if modo:
 		modo.text = "Modo: Survivor" if s.modo else "Modo: Clásico"
-		_lista.get_node("PortSupervivencia").text = "Survivor"
-		_lista.get_node("PortSupervivencia").visible = s.modo
+		_lista.get_node("PortSupervivencia").text = "Survivor" if s.modo else "Ajustes táctiles"
+
+
+func _abrir_segun_modo() -> void:
+	if s.modo:
+		panel_supervivencia()
+	else:
+		_desde_super = false
+		panel_ajustes()
 
 
 func panel_supervivencia() -> void:
@@ -231,6 +238,14 @@ func panel_ajustes() -> void:
 		t.jefes_primero = not t.jefes_primero
 		m.poner("jefes_primero", t.jefes_primero)
 		panel_ajustes()))
+	var a: Node = s.get_node("PortAutomatico")
+	for par in [["confirmar", "Confirmar mutaciones"], ["activar", "Activar habilidades solo"], ["esquivar", "Esquivar balas solo"],
+			["cartas", "Elegir cartas solo"], ["mover", "Moverse solo (Survivor)"]]:
+		var clave: String = par[0]
+		var puesto: bool = a.get(clave)
+		_caja.add_child(_boton("%s: %s" % [par[1], "SÍ" if puesto else "NO"], func():
+			a.poner(clave, not puesto)
+			panel_ajustes(), 28))
 	_caja.add_child(_boton("Volver", _volver))
 
 

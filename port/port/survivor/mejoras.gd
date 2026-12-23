@@ -36,6 +36,9 @@ func _init() -> void:
 	visible = false
 
 
+var automatico := false      # elegir la carta sin preguntar (Ajustes)
+
+
 func _ready() -> void:
 	var fondo := ColorRect.new()
 	fondo.color = Color(0, 0, 0, 0.72)
@@ -102,6 +105,8 @@ func ofrecer(titulo := "ELIGE UNA MEJORA") -> void:
 			b.disabled = false
 	if is_instance_valid(primera):
 		primera.grab_focus()
+	if automatico and abierto:  # la primera de la lista: las evoluciones van delante
+		elegir(lista[0])
 
 
 func _carta(id: String) -> Button:

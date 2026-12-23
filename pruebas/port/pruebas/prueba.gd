@@ -238,6 +238,10 @@ func _p_survivor() -> String:
 		return "no se pudo comprar un gen"
 	s.ui.panel_logros()
 	s.ui.panel_ajustes()
+	var auto = s.get_node("PortAutomatico")
+	for k in ["cartas", "mover"]:
+		auto.poner(k, true)
+		auto.poner(k, false)
 	s.ui.panel_supervivencia()
 	s.ui.cerrar_panel()
 	s.ui.pintar_barra()
@@ -405,3 +409,37 @@ func _p_actualizador_2() -> String:
 	DirAccess.remove_absolute(PortActualizador.CAPA)
 	DirAccess.remove_absolute(PortActualizador.INFO)
 	return res
+
+
+## Táctil: tocar una mutación solo la enseña; se aprende con el botón.
+func _p_mutacion() -> String:
+	await _menu_listo()
+	G.selected_parasite = G.ParasiteType.GREEN
+	G.skip_bodymap_anim = true
+	RunSaveManager.is_loading_run = false
+	G.reset()
+	G.god_mode = true
+	G.rng_seed = "PRUEBA01"
+	get_tree().change_scene_to_file("res://scn/main.tscn")
+	await SignalBus.run_started
+	await _esperar(2.0)
+	G.editor.level_up()
+	await _esperar(5.0)
+	if not G.editor.has_meta(&"port_confirmar"):
+		return "no se conectó la confirmación"
+	var antes: int = G.player.mutations.size()
+	G.editor.mutation_buttons[0].pressed.emit()
+	await _esperar(1.0)
+	var boton = G.editor.get_node("%ConfirmButton")
+	if G.player.mutations.size() != antes or G.editor.pending_mutation_index != 0 or not boton.visible:
+		return "un toque ya aprendió la mutación o no salió el botón (%d %d)" % [G.editor.pending_mutation_index, G.player.mutations.size()]
+	print("PRUEBA botón: ", boton.get_class(), " ", boton.get("text"))
+	G.editor.mutation_buttons[1].pressed.emit()
+	await _esperar(1.0)
+	if G.editor.pending_mutation_index != 1:
+		return "no se pudo cambiar de carta"
+	boton.pressed.emit()
+	await _esperar(3.0)
+	if G.player.mutations.size() <= antes:
+		return "«Aprender» no aplicó la mutación"
+	return ""

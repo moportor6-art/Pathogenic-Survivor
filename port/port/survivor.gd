@@ -84,7 +84,12 @@ func _ready() -> void:
 	mejoras.elegida.connect(_al_mejorar)
 	ui = Interfaz.new()
 	ui.s = self
+	var auto: Node = load("res://port/automatico.gd").new()
+	auto.name = "PortAutomatico"
+	auto.s = self
+	auto.t = tactil
 	add_child(ui)
+	add_child(auto)
 	SignalBus.fresh_run_started.connect(_al_empezar)
 	SignalBus.enemy_died.connect(_al_morir_enemigo)
 	SignalBus.player_modify_tick.connect(_al_tick_jugador)
