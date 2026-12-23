@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.2.3 · El informe ya no cierra la app en Android
+- La consulta del motivo de salida a Android hacía caer la pantalla de informe (0.2.2): se quita.
+- El informe borra la marca al abrirse, así no puede quedarse en bucle.
+
 ## 0.2.2 · Informe de cierres inesperados
 - Si la app muere con el juego abierto, al volver a abrirla sale una pantalla con el registro de esa sesión,
   la memoria del teléfono y el motivo que guarda Android, con un botón «Copiar informe».

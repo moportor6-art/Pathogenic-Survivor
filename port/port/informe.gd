@@ -7,6 +7,8 @@ var informe := ""
 
 
 func _ready() -> void:
+	# La marca se quita ya: si esta pantalla fallara, el siguiente arranque vuelve al juego y no se queda en bucle.
+	DirAccess.remove_absolute(MARCA)
 	informe = _armar()
 	var fondo := ColorRect.new()
 	fondo.color = Color(0.06, 0.02, 0.05)
@@ -72,26 +74,9 @@ func _armar() -> String:
 			if f:
 				t.append("pck: %d bytes (%s)" % [f.get_length(), ruta.get_file()])
 				break
-	t.append_array(_salida_android())
 	t.append("--- registro de la sesión anterior ---")
 	t.append_array(_registro())
 	return "\n".join(t)
-
-
-## Android guarda por qué murió el proceso (memoria, fallo nativo, etc.).
-func _salida_android() -> PackedStringArray:
-	var t := PackedStringArray()
-	if not Engine.has_singleton("AndroidRuntime"):
-		return t
-	var actividad = Engine.get_singleton("AndroidRuntime").getActivity()
-	var am = actividad.getSystemService("activity")
-	var lista = am.getHistoricalProcessExitReasons(actividad.getPackageName(), 0, 3)
-	if lista == null:
-		return t
-	for i in lista.size():
-		var s = lista.get(i)
-		t.append("Salida %d: motivo %d, estado %d, memoria %d MB, %s" % [i, s.getReason(), s.getStatus(), s.getPss() / 1024, str(s.getDescription())])
-	return t
 
 
 func _registro() -> PackedStringArray:
