@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.2 · Android
+- APK de Android (arm64) compilada en GitHub Actions con el motor del port; se publica en `builds/android/`.
+- La primera vez la app pide elegir tu `pathogenic.pck` (selector del sistema), lo copia a sus datos y reinicia.
+  En Windows la misma pantalla deja elegirlo si no está junto al exe ni en Steam.
+- Controles táctiles twin-stick: mitad izquierda mueve, mitad derecha apunta y dispara (como el stick derecho
+  del mando en modo disparar); botones de Esquivar, Activar, Activar 2, Usar, Organelos y Pausa. Solo en
+  pantallas táctiles y durante la partida; en menús y en el editor de organelos los toques van como siempre.
+- Intro del menú más ligera (360p): `PathogenicSurvivor.pck` baja a ~46 MB.
+- Icono de la app con el del juego. Prueba nueva de los controles táctiles y de elegir el pck.
+
 ## 0.1 · Base
 - Motor del port: Godot 4.7.2 con LimboAI como módulo y un parche que monta **tu** `pathogenic.pck` debajo
   del port al arrancar (busca junto al ejecutable, en la carpeta de Steam o con `--juego=<ruta>`). El port

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Genera desde tu pck lo que el port necesita derivar del original (va a build/generado, nunca al repo):
-- gfx/videos/*.ogv: los videos .mp4 pasados a Theora (720p; la intro, 480p) para el VideoPlayback del port.
+- gfx/videos/*.ogv: los videos .mp4 pasados a Theora (720p; la intro, 360p) para el VideoPlayback del port.
 - .godot/global_script_class_cache.cfg: la lista de clases del original más las clases nuevas de port/.
 - project.binary: los ajustes del original con los cambios de tools/ajustes_proyecto.json.
 Uso: generar.py <pathogenic.pck original> [--sin-videos]"""
@@ -61,6 +61,16 @@ def proyecto(f, ents):
     for k, v in pares: out += struct.pack('<I', len(k)) + k + struct.pack('<I', len(v)) + v
     escribir('project.binary', out)
 
+def icono(f, ents):
+    """port/icono.png (512 px) del icono del juego, para el icono de la APK."""
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(leer_archivo(f, ents['gfx/icon.ico'])))
+    mayor = max(im.info.get('sizes', [im.size]))
+    im.size = mayor; im = im.convert('RGBA')
+    out = io.BytesIO(); im.resize((512, 512), Image.LANCZOS).save(out, 'PNG')
+    escribir('port/icono.png', out.getvalue())
+
 def escribir(rel, datos):
     p = os.path.join(GEN, rel); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(datos)
 
@@ -73,7 +83,7 @@ def videos(f, ents):
             t.write(leer_archivo(f, ent)); t.flush()
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             # la intro del menú dura 6 min: más ligera para que port.pck no pase de ~60 MB
-            ancho, q = ('854', '4') if ruta.endswith('intro.mp4') else ('1280', '6')
+            ancho, q = ('640', '4') if ruta.endswith('intro.mp4') else ('1280', '6')
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', t.name, '-vf', f"scale='min({ancho},iw)':-2",
                             '-c:v', 'libtheora', '-q:v', q, '-c:a', 'libvorbis', '-q:a', '3' if q == '4' else '4', dst + '.tmp.ogv'], check=True)
             os.replace(dst + '.tmp.ogv', dst)
@@ -85,6 +95,7 @@ def main(orig, sin_videos=False):
     cache_clases(f, ents)
     proyecto(f, ents)
     escribir('.godot/uid_cache.bin', leer_archivo(f, ents['.godot/uid_cache.bin']))
+    icono(f, ents)
     if not sin_videos: videos(f, ents)
     print('generado en', GEN)
 

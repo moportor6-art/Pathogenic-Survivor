@@ -27,7 +27,7 @@ def main():
     mp = os.path.join(o.builds, 'manifest.json')
     m = json.load(open(mp)) if os.path.exists(mp) else {}
     capa = {"file": nombre, "size": os.path.getsize(destino), "md5": hashlib.md5(open(destino, 'rb').read()).hexdigest()}
-    m.update({"latest": o.version, "notes": o.notas, "layers": {o.version: {"windows": capa, "android": capa}}})
+    m.update({"latest": o.version, "version": o.version, "notes": o.notas, "layers": {o.version: {"windows": capa, "android": capa}}})
     if o.app_min: m["app_min"] = o.app_min
     m.setdefault("app_url", {"windows": URL + "windows/PathogenicSurvivor.exe"})
     json.dump(m, open(mp, 'w'), indent=1, ensure_ascii=False)
