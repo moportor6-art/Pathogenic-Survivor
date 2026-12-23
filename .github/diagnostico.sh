@@ -46,3 +46,4 @@ if grep -q "Port: juego montado desde" logcat.txt && ! grep -q "GANA EL ORIGINAL
 else
   echo "DIAG_FALLA port"; grep -E "godot   :|Godot   :|Fatal" logcat.txt | grep -vE "translation|Loading resource" | cut -c1-260 | tail -60; exit 1
 fi
+# sin dibujar
