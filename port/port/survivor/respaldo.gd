@@ -57,6 +57,7 @@ static func desempaquetar(origen: String) -> int:
 
 
 static func exportar(avisar: Callable) -> void:
+	SaveManager.flush()
 	if empaquetar() == 0:
 		avisar.call("No se pudo crear el respaldo")
 		return
@@ -70,7 +71,7 @@ static func exportar(avisar: Callable) -> void:
 			avisar.call("Respaldo guardado" if f else "No se pudo escribir ahí"))
 
 
-static func importar(avisar: Callable) -> void:
+static func importar(avisar: Callable, releer: Callable) -> void:
 	DisplayServer.file_dialog_show("Elegir respaldo", "", "", false,
 			DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, PackedStringArray(["*.zip"]), func(ok: bool, rutas: PackedStringArray, _f: int):
 		if not ok or rutas.is_empty():
@@ -79,4 +80,6 @@ static func importar(avisar: Callable) -> void:
 		f.store_buffer(FileAccess.get_file_as_bytes(rutas[0]))
 		f.close()
 		var n := desempaquetar(TMP)
+		if n:
+			releer.call()
 		avisar.call("Guardado importado. Cierra y abre el juego." if n else "Ese archivo no es un respaldo"))

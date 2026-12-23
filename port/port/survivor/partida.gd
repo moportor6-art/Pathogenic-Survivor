@@ -22,6 +22,16 @@ static func guardar(s: Node) -> void:
 	var modo_datos := {"niveles": s.mejoras.niveles, "evoluciones": s.mejoras.evoluciones}
 	for k in CAMPOS:
 		modo_datos[k] = s.get(k)
+	if s.mejoras.abierto:  # carta en pantalla sin elegir: al volver se ofrece otra vez
+		modo_datos["_proxima_carta"] = s.bajas
+		modo_datos["_cartas_dadas"] = s._cartas_dadas - 1
+	# jefes que siguen vivos (o por reaparecer) y premios sin recoger
+	var jefes: Array = s._jefes_pendientes.duplicate()
+	for e in s._jefes_vivos:
+		if is_instance_valid(e) and not e.dead and e.has_meta(&"port_jefe"):
+			jefes.append(e.get_meta(&"port_jefe"))
+	modo_datos["jefes"] = jefes
+	modo_datos["suelo"] = s.objetos().filter(func(o): return o.tipo in ["cofre", "mercader", "maldito"]).map(func(o): return [o.tipo, o.premios])
 	var d := {"seed": G.rng_seed, "selected_parasite": G.selected_parasite, "modo": modo_datos,
 			"player": RunSaveManager._save_player(), "plasmids": RunSaveManager._save_plasmids(),
 			"antibiotics": RunSaveManager._save_antibiotics(), "stash": RunSaveManager._save_stash()}
@@ -63,5 +73,8 @@ static func aplicar(s: Node, m: Dictionary) -> void:
 		s.set(k, v)
 	for id in m.get("niveles", {}):
 		s.mejoras.niveles[id] = int(m.niveles[id])
+	s._jefes_pendientes = m.get("jefes", []).map(func(i): return int(i))
+	for o in m.get("suelo", []):
+		s._soltar(str(o[0]), s._punto_cerca(900.0), int(o[1]))
 	for id in m.get("evoluciones", []):
 		s.mejoras.evoluciones.append(str(id))

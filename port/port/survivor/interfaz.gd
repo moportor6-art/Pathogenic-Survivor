@@ -320,7 +320,7 @@ func panel_ajustes() -> void:
 		m.poner("zurdo", t.zurdo)
 		panel_ajustes(), 28))
 	_caja.add_child(_boton("Exportar guardado", func(): Respaldo.exportar(avisar), 28))
-	_caja.add_child(_boton("Importar guardado", func(): Respaldo.importar(avisar), 28))
+	_caja.add_child(_boton("Importar guardado", func(): Respaldo.importar(avisar, s.releer), 28))
 	_caja.add_child(_boton("Volver", _volver))
 	_en_dos_columnas()
 

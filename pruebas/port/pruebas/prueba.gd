@@ -494,6 +494,13 @@ func _p_guardado() -> String:
 	s._proxima_carta = 500
 	s.maldicion = 1
 	s.tiempo = 250.0
+	await _despejar(s)
+	await _esperar(1.0)
+	if s.jefe_vivo() == null:
+		return "no salió el primer jefe"
+	s._soltar("cofre", G.player.center_body.global_position + Vector2(3000, 0), 3)
+	await _despejar(s)
+	s._proxima_carta = 500
 	s.panel_mercader()
 	s.comprar("escudo", 40)
 	if s.gastado != 40 or s.puntos() != 60:
@@ -527,6 +534,12 @@ func _p_guardado() -> String:
 		return "el cuerpo no se recuperó igual"
 	if s.bajas < 100 or s.mejoras.nivel("dano") != 1 or s.tiempo < 250.0 or s.gastado != 40 or s.maldicion != 1 or s.duracion != 900.0:
 		return "el modo no se recuperó igual"
+	await _despejar(s)
+	await _esperar(2.0)
+	if s.jefe_vivo() == null:
+		return "el jefe vivo se perdió al continuar"
+	if s.objetos().filter(func(o): return o.tipo == "cofre" and o.premios == 3).is_empty():
+		return "el cofre del suelo se perdió al continuar"
 	# daño, perseguidor y final
 	G.god_mode = true
 	await _esperar(6.0)
@@ -590,7 +603,7 @@ func _p_guardado() -> String:
 	var n: int = s.ui.Respaldo.empaquetar()
 	s.meta.poner("genes", 1)
 	var m: int = s.ui.Respaldo.desempaquetar(s.ui.Respaldo.TMP)
-	s.meta.cfg.load(s.Meta.RUTA)
+	s.releer()
 	if n < 1 or m != n or s.meta.genes() != 1234:
 		return "respaldo: %d/%d genes %d" % [n, m, s.meta.genes()]
 	if s.ui.Respaldo.segura("../x") or s.ui.Respaldo.segura("capas/capa.json") or s.ui.Respaldo.segura("a/b.gd"):

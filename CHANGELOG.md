@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.24.1
+- Al continuar una partida ya no desaparecen los jefes vivos (con el jefe final no se podía ganar), los cofres sin recoger ni la carta pendiente.
+- Importar un respaldo ya no lo pisa lo que estaba en memoria.
+
 ## 0.24.0
 - **Partidas de 15, 20 o 30 minutos** (jefes repartidos). Se guardan solas: «Seguir Survivor» en el menú, y al salir de la app queda en pausa.
 - **Arenas en cadena** (aguanta media partida para abrir la siguiente), estrellas por arena, misiones y 3 diarias. Quien ya jugaba conserva todas abiertas.

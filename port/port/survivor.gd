@@ -34,6 +34,7 @@ var maldicion := 0          # cofres malditos aceptados
 var gastado := 0            # bajas ya gastadas con el mercader
 var dano := {}              # fuente -> daño hecho en la partida
 var _mercader := 0
+var _jefes_pendientes: Array = []  # vivos al guardar: reaparecen al continuar
 var _maldito := 0.0
 var _guardar := 15.0
 var _estaba_pausado := false
@@ -186,6 +187,7 @@ func _al_empezar() -> void:
 	gastado = 0
 	dano = {}
 	_mercader = 0
+	_jefes_pendientes = []
 	_maldito = duracion * 0.17
 	_guardar = 15.0
 	_perseguidor = null
@@ -231,6 +233,16 @@ func _notification(que: int) -> void:
 		Partida.guardar(self)
 		if not get_tree().paused:  # al volver te espera la pausa, no los enemigos
 			get_parent()._inyectar_accion(&"pause")
+
+
+## Tras importar un respaldo hay que releer todo, o lo que está en memoria lo pisaría.
+func releer() -> void:
+	SaveManager.reload()
+	RunSaveManager.reload()
+	meta.cfg = ConfigFile.new()
+	meta.cfg.load(Meta.RUTA)
+	progreso = Progreso.new(meta)
+	ui.pintar_barra()
 
 
 func _al_golpear(e, cuanto: float, fuente) -> void:
@@ -440,7 +452,10 @@ func _jefes(_paso: float) -> void:
 	if _jefe < JEFES.size() and tiempo >= JEFES[_jefe][0] * duracion:
 		var j: Array = JEFES[_jefe]
 		_jefe += 1
-		_aparecer_jefe(j[1], j[2], _jefe == JEFES.size())
+		_aparecer_jefe(j[1], j[2], _jefe == JEFES.size(), _jefe - 1)
+	elif not _jefes_pendientes.is_empty():
+		var i: int = _jefes_pendientes.pop_front()
+		_aparecer_jefe(JEFES[i][1], JEFES[i][2], i == JEFES.size() - 1, i)
 	elif sin_fin and tiempo >= duracion + 180.0 * (_jefe - JEFES.size() + 1):
 		var j: Array = JEFES[_jefe % JEFES.size()]
 		_jefe += 1
@@ -634,10 +649,12 @@ func _aparecer_elite() -> void:
 	ui.avisar("ÉLITE: suelta un cofre", 2.0)
 
 
-func _aparecer_jefe(nombre: String, vida: float, ultimo: bool) -> void:
+func _aparecer_jefe(nombre: String, vida: float, ultimo: bool, indice := -1) -> void:
 	ui.avisar("JEFE FINAL" if ultimo else "¡JEFE!")
 	var e := _meter(load("res://scn/enemies/%s.tscn" % nombre), _punto_lejos(1800.0), vida)
 	e.set_meta(&"port_cofre", 3)
+	if indice >= 0:
+		e.set_meta(&"port_jefe", indice)
 	_vivos.append(e)
 	_jefes_vivos.append(e)
 	if ultimo:
