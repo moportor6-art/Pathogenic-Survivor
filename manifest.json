@@ -1,11 +1,11 @@
 {
- "latest": "0.2",
- "app_min": "0.2",
+ "latest": "0.2.1",
+ "app_min": "0.2.1",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Android: APK, controles táctiles y elegir tu pathogenic.pck desde la app",
+ "notes": "Arreglo: la app ya no se cierra al abrir sin pathogenic.pck",
  "layers": {},
- "version": "0.2"
+ "version": "0.2.1"
 }
