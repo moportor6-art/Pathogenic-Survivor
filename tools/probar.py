@@ -8,7 +8,7 @@ import armar, generar
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get('GODOT', '/home/claude/godot47/godot/bin/godot.linuxbsd.editor.x86_64.llvm')
-TODAS = ['arranque', 'partida', 'tactil', 'sin_juego', 'actualizador_1', 'actualizador_2']
+TODAS = ['arranque', 'partida', 'tactil', 'sin_juego', 'informe', 'actualizador_1', 'actualizador_2']
 
 def main(orig, nombres):
     # pck de pruebas: el del port + pruebas/port + autoload PruebaPort
@@ -50,15 +50,15 @@ def main(orig, nombres):
     fallos = 0
     for n in nombres or TODAS:
         if n == 'sin_juego':   # sin pck del juego: tiene que salir la pantalla que lo pide, sin colgarse
-            r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--quit-after', '300', '--', '--juego=/no/existe.pck'],
+            r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--quit-after', '300', '--', '--sin-informe', '--juego=/no/existe.pck'],
                                capture_output=True, text=True, timeout=300, cwd='/')
             ok = 'PORT FALTA JUEGO' in r.stdout
             if ok:   # elegir el pck desde esa pantalla: se copia a user://juego y el siguiente arranque lo monta
                 r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--quit-after', '20000', '--',
-                                    '--juego=/no/existe.pck', '--copiar-juego=' + os.path.realpath(juego), '--no-reiniciar'],
+                                    '--sin-informe', '--juego=/no/existe.pck', '--copiar-juego=' + os.path.realpath(juego), '--no-reiniciar'],
                                    capture_output=True, text=True, timeout=600, cwd='/')
                 ok = 'PORT JUEGO COPIADO' in r.stdout
-                r2 = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--quit-after', '300'],
+                r2 = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--quit-after', '300', '--', '--sin-informe'],
                                     capture_output=True, text=True, timeout=300, cwd='/')
                 ok = ok and 'juego/pathogenic.pck' in r2.stdout
                 copia = os.path.expanduser('~/.local/share/godot/app_userdata/Pathogenic/juego/pathogenic.pck')
@@ -68,8 +68,21 @@ def main(orig, nombres):
             print(('PRUEBA OK ' if ok else 'PRUEBA FALLA ') + n)
             fallos += 0 if ok else 1
             continue
+        if n == 'informe':   # la sesión muere a la fuerza con el juego abierto: la siguiente enseña el informe
+            marca = os.path.expanduser('~/.local/share/godot/app_userdata/Pathogenic/arrancando')
+            cmd = [GODOT, '--headless', '--main-pack', salida, '--', '--juego=' + os.path.realpath(juego)]
+            p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd='/')
+            try: p.wait(timeout=90)
+            except subprocess.TimeoutExpired: p.kill(); p.wait()
+            r = subprocess.run(cmd[:4] + ['--quit-after', '300'] + cmd[4:], capture_output=True, text=True, timeout=300, cwd='/')
+            ok = 'PORT INFORME' in r.stdout and 'registro de la sesión anterior' in r.stdout and '(no hay registro)' not in r.stdout
+            if os.path.exists(marca): os.remove(marca)
+            if not ok: print(r.stdout[-1500:], r.stderr[-1500:])
+            print(('PRUEBA OK ' if ok else 'PRUEBA FALLA ') + n)
+            fallos += 0 if ok else 1
+            continue
         extra = ['--actualizador=' + bpr, '--no-reiniciar'] if n.startswith('actualizador') else (['--tactil'] if n == 'tactil' else [])
-        r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--', '--prueba=' + n, '--juego=' + juego] + extra,
+        r = subprocess.run([GODOT, '--headless', '--main-pack', salida, '--', '--prueba=' + n, '--sin-informe', '--juego=' + juego] + extra,
                            capture_output=True, text=True, timeout=900, cwd=os.path.dirname(salida))
         lineas = [l for l in r.stdout.splitlines() if l.startswith('PRUEBA') or 'SCRIPT ERROR' in l or l.startswith('salas')]
         errores = [l for l in (r.stdout + r.stderr).splitlines() if 'SCRIPT ERROR' in l or 'Parse Error' in l]

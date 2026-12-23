@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/diagnostico.yml']
+    paths: ['.github/workflows/diagnostico.yml', '.github/diagnostico.sh']
 
 jobs:
   emulador:
@@ -69,3 +69,4 @@ jobs:
           path: |
             logcat.txt
             pantalla.png
+            informe.png

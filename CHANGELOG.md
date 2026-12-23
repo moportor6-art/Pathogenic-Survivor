@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.2.2 · Informe de cierres inesperados
+- Si la app muere con el juego abierto, al volver a abrirla sale una pantalla con el registro de esa sesión,
+  la memoria del teléfono y el motivo que guarda Android, con un botón «Copiar informe».
+- Es para encontrar la causa del cierre al cargar en Android (aún sin arreglar).
+
 ## 0.2.1 · Arreglo: se cerraba al abrir
 - Sin `pathogenic.pck` (primera vez), la app se cerraba en vez de pedirlo: el ajuste `main_scene.template`
   del juego original mandaba sobre la pantalla de elegir el archivo. Afectaba a Android y a Windows.

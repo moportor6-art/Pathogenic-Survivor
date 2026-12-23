@@ -1,14 +1,26 @@
 diff --git a/main/main.cpp b/main/main.cpp
-index 2fc62fd..f558196 100644
+index 2fc62fd..6e8b3b9 100644
 --- a/main/main.cpp
 +++ b/main/main.cpp
-@@ -2108,6 +2108,50 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
+@@ -2108,6 +2108,70 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
  #ifdef TOOLS_ENABLED
  		found_project = true;
  #endif
 +		// Pathogenic Survivor: monta debajo el pck del juego del usuario (lo del port tiene prioridad).
 +		{
 +			String rutas = GLOBAL_GET("port/juego/rutas");
++			// Registro a archivo: si la app muere, el informe de la siguiente sesión sale de aquí.
++			bool sin_informe = false;
++			for (const String &a : user_args) {
++				sin_informe = sin_informe || a == "--sin-informe";
++			}
++			const String marca = OS::get_singleton()->get_user_data_dir().path_join("arrancando");
++			const bool informe = !sin_informe && !rutas.is_empty() && FileAccess::exists(marca);
++			if (!rutas.is_empty()) {
++				globals->set_setting("debug/file_logging/enable_file_logging", true);
++				globals->set_setting("application/run/flush_stdout_on_print", true);
++				OS::get_singleton()->_verbose_stdout = true;
++			}
 +			Vector<String> lista;
 +			for (const String &a : user_args) {
 +				if (a.begins_with("--juego=")) {
@@ -22,7 +34,7 @@ index 2fc62fd..f558196 100644
 +			bool montado = lista.is_empty(); // sin rutas: no es un port, no se toca nada
 +			for (String r : lista) {
 +				r = r.replace("{exe}", exe_dir).replace("{user}", OS::get_singleton()->get_user_data_dir()).replace("{home}", OS::get_singleton()->get_environment("HOME"));
-+				if (FileAccess::exists(r) && PackedData::get_singleton()->add_pack(r, false, 0) == OK) {
++				if (!informe && FileAccess::exists(r) && PackedData::get_singleton()->add_pack(r, false, 0) == OK) {
 +					globals->set_setting("port/juego/montado", r);
 +					print_verbose("Port: juego montado desde " + r);
 +					montado = true;
@@ -36,9 +48,17 @@ index 2fc62fd..f558196 100644
 +					globals->set_setting("port/capa/montada", capa);
 +				}
 +			}
-+			if (!montado) {
-+				// Sin el juego solo puede abrirse la pantalla que lo pide (y sin los autoloads del juego).
-+				globals->set_setting("application/run/main_scene", "res://port/falta_juego.tscn");
++			if (montado && !rutas.is_empty() && !sin_informe) {
++				// La marca vive mientras la app está en primer plano (port/carga.gd la quita al pausar o salir).
++				DirAccess::make_dir_recursive_absolute(marca.get_base_dir());
++				Ref<FileAccess> m = FileAccess::open(marca, FileAccess::WRITE);
++				if (m.is_valid()) {
++					m->store_string("1");
++				}
++			}
++			if (!montado || informe) {
++				// Sin el juego (o tras un cierre inesperado) solo puede abrirse una pantalla del port, sin autoloads del juego.
++				globals->set_setting("application/run/main_scene", informe ? "res://port/informe.tscn" : "res://port/falta_juego.tscn");
 +				List<PropertyInfo> props;
 +				globals->get_property_list(&props);
 +				for (const PropertyInfo &pi : props) {
