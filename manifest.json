@@ -1,24 +1,24 @@
 {
- "latest": "0.26.1",
+ "latest": "0.26.2",
  "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Más enemigos, botón Pausa más visible y «atrás» de Android pausa en vez de cerrar",
+ "notes": "Botón Volver en Organelos y enemigos quietos mientras está abierto",
  "layers": {
-  "0.26.1": {
+  "0.26.2": {
    "windows": {
-    "file": "capas/capa-0.26.1.pck",
-    "size": 148772,
-    "md5": "ffbcb43be2660f901654f7c488ef9ffe"
+    "file": "capas/capa-0.26.2.pck",
+    "size": 150004,
+    "md5": "cfd09ad50ca094b4e1ed99575edb97f2"
    },
    "android": {
-    "file": "capas/capa-0.26.1.pck",
-    "size": 148772,
-    "md5": "ffbcb43be2660f901654f7c488ef9ffe"
+    "file": "capas/capa-0.26.2.pck",
+    "size": 150004,
+    "md5": "cfd09ad50ca094b4e1ed99575edb97f2"
    }
   }
  },
- "version": "0.26.1"
+ "version": "0.26.2"
 }
