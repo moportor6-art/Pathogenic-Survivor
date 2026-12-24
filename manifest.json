@@ -1,24 +1,24 @@
 {
- "latest": "0.25.0",
+ "latest": "0.26.0",
  "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "7 arenas de órgano, partida diaria, mando y teclado en menús",
+ "notes": "Controles: editor completo, Disparo 2/3, mapa y arreglo de Activar",
  "layers": {
-  "0.25.0": {
+  "0.26.0": {
    "windows": {
-    "file": "capas/capa-0.25.0.pck",
-    "size": 141428,
-    "md5": "0162b4efaa0cd9a045529dc8dd16835a"
+    "file": "capas/capa-0.26.0.pck",
+    "size": 147764,
+    "md5": "fd86be22347a3783b93624adcacc024c"
    },
    "android": {
-    "file": "capas/capa-0.25.0.pck",
-    "size": 141428,
-    "md5": "0162b4efaa0cd9a045529dc8dd16835a"
+    "file": "capas/capa-0.26.0.pck",
+    "size": 147764,
+    "md5": "fd86be22347a3783b93624adcacc024c"
    }
   }
  },
- "version": "0.25.0"
+ "version": "0.26.0"
 }
