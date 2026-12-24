@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.26.0
+- **Editor de controles completo** (Ajustes): mover, cambiar tamaño u ocultar cada botón, joystick fijo o flotante y su tamaño, opacidad y zurdo.
+- **Arreglo importante:** el juego soltaba al instante los botones táctiles de Activar y Activar 2 (y el pulsado automático).
+- **Botones Disparo 2 y Disparo 3**: aparecen si pones un organelo en esos disparos (antes no se podían usar en táctil).
+- **Mapa y viaje rápido** en el modo clásico (antes no se podía abrir en táctil): botón Mapa, joystick para mover, Ir para viajar.
+- El joystick ya no se «pega» a las cuatro direcciones.
+
 ## 0.25.0
 - **7 arenas de órgano** (Piel a Cerebro) con sus salas, trampas, enemigos y 4 jefes. Las 5 arenas mixtas siguen igual.
 - **Dureza por órgano** ajustada: empiezas de cero en cada arena, así que la vida sube suave (+12 % por órgano).

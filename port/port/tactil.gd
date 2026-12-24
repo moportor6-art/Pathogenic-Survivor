@@ -18,7 +18,15 @@ const BOTONES := [
 	[&"editor", "Organelos", Vector2(-110, 90), 50],
 	[&"pause", "Pausa", Vector2(-250, 90), 44],
 	[&"port_auto", "Auto", Vector2(-390, 90), 44],  # enciende/apaga el apuntado automático
+	[&"secondary_shoot", "Disparo 2", Vector2(-330, -640), 58],  # solo con un organelo en ese disparo
+	[&"tertiary_shoot", "Disparo 3", Vector2(-180, -760), 52],
+	[&"toggle_minimap", "Mapa", Vector2(-530, 90), 44],
+	[&"accept", "Ir", Vector2(-160, -200), 84],  # viaje rápido, solo con el mapa abierto
 ]
+## Centro del joystick fijo, relativo a la esquina inferior izquierda / derecha
+const BASES := {"stick_mover": Vector2(260, -240), "stick_apuntar": Vector2(-360, -190)}
+## Barra del editor: dos filas de cuatro
+const EDITOR := ["listo", "restaurar", "menos", "mas", "ocultar", "opacidad", "fijo", "zurdo"]
 const MARGEN_CAMARA := 110.0  # px del viewport: hueco mínimo para la cámara en Android
 
 var activo := false        # hay pantalla táctil (o --tactil)
@@ -35,6 +43,15 @@ var desplazados := {}        # acción -> cuánto se ha movido ese botón
 var editando := false
 var _arrastre := {}          # índice de toque -> acción que se arrastra
 var _auto_activo := false   # las acciones de apuntado las está pulsando el automático
+var tamanos := {}            # acción -> factor de tamaño de ese botón
+var ocultos := []            # acciones de los botones quitados
+var radio := 1.0             # tamaño de los joysticks
+var fijo := false            # joysticks en un sitio fijo en vez de donde toca el dedo
+var seleccion := ""          # elemento elegido en el editor
+var _disparos := []          # qué disparos extra usa algún organelo puesto
+var _espera_disparos := 0.0
+var _en_mapa := false
+var pulsos := 0              # pulsaciones automáticas en curso
 
 
 func _ready() -> void:
@@ -108,7 +125,45 @@ func en_partida() -> bool:
 	return not G.player.dead
 
 
-func _process(_delta: float) -> void:
+## El juego suelta cada cuadro los disparos y habilidades que no tengan un botón físico detrás
+## (globals.gd, _reconcile_wedged_actions), y los toques no lo son: se pausa mientras hay un botón pulsado.
+func proteger() -> void:
+	G.set_process(_botones_toque.is_empty() and pulsos == 0)
+
+
+func en_mapa() -> bool:
+	return is_instance_valid(G.minimap) and G.minimap.expanded
+
+
+func _buscar_disparos() -> void:
+	_disparos = []
+	for p in get_tree().get_nodes_in_group(&"bodypart"):
+		var b = p.get("attack_button")
+		if b != null and b > 0 and G.player.is_ancestor_of(p):
+			_disparos.append([&"secondary_shoot", &"tertiary_shoot"][mini(b, 2) - 1])
+
+
+func _en_survivor() -> bool:
+	var s := get_node_or_null("PortSurvivor")  # se añade diferido
+	return s != null and s.en_marcha
+
+
+## ¿Toca enseñar este botón ahora? (en el editor se ven todos)
+func _se_ve(a: StringName) -> bool:
+	if editando:
+		return true
+	if String(a) in ocultos:
+		return false
+	if _en_mapa:
+		return a == &"accept" or a == &"toggle_minimap"
+	match a:
+		&"accept": return false
+		&"secondary_shoot", &"tertiary_shoot": return a in _disparos
+		&"toggle_minimap": return G.current_room == null and not _en_survivor()
+	return true
+
+
+func _process(delta: float) -> void:
 	var v := en_partida()
 	if v != _visible_juego:
 		_visible_juego = v
@@ -117,7 +172,15 @@ func _process(_delta: float) -> void:
 	_dibujo.visible = v or editando
 	_dibujo.modulate.a = opacidad
 	if v:
-		_apuntado_automatico()
+		if en_mapa() != _en_mapa:
+			_en_mapa = not _en_mapa
+			_soltar_todo()
+		_espera_disparos -= delta
+		if _espera_disparos <= 0.0:
+			_espera_disparos = 0.5
+			_buscar_disparos()
+		if not _en_mapa:
+			_apuntado_automatico()
 		_dibujo.queue_redraw()
 
 
@@ -187,38 +250,108 @@ func _pos_boton(b: Array) -> Vector2:
 	return r.clamp(Vector2.ONE * 40.0, t - Vector2.ONE * 40.0)
 
 
-## Editor de controles: arrastra cada botón; «Listo» guarda y «Restaurar» vuelve al original.
+func _radio(b: Array) -> float:
+	return b[3] * escala * float(tamanos.get(String(b[0]), 1.0))
+
+
+func _base_stick(k: String) -> Vector2:
+	var t := _tam()
+	var p: Vector2 = BASES[k]
+	var m := margen_camara()
+	var r := Vector2(p.x + m.x if p.x > 0 else t.x + p.x - m.y, t.y + p.y)
+	if zurdo:
+		r.x = t.x - r.x
+	r += desplazados.get(k, Vector2.ZERO)
+	return r.clamp(Vector2.ONE * 60.0, t - Vector2.ONE * 60.0)
+
+
+## Editor de controles: arrastra lo que quieras mover, tócalo para elegirlo y cambia su tamaño o quítalo.
+## «Listo» guarda y «Restaurar» vuelve al original.
 func editar(si: bool) -> void:
 	editando = si
+	seleccion = ""
 	_arrastre.clear()
 	_soltar_todo()
 	layer = 130 if si else 90
 	if not si:
 		var s = get_node("PortSurvivor")
-		s.meta.poner("desplazados", desplazados)
+		for par in [["desplazados", desplazados], ["tamanos", tamanos], ["ocultos", ocultos], ["radio_stick", radio],
+				["stick_fijo", fijo], ["escala_botones", escala], ["opacidad", opacidad], ["zurdo", zurdo]]:
+			s.meta.poner(par[0], par[1])
 	_dibujo.visible = si
 	_dibujo.queue_redraw()
 
 
-func _zona_edicion(cual: int) -> Rect2:
-	return Rect2(_tam().x * 0.5 + (-330.0 if cual == 0 else 30.0), 140, 300, 90)
+func _zona_edicion(i: int) -> Rect2:
+	return Rect2(_tam().x * 0.5 - 581.0 + (i % 4) * 294.0, 170 + (i / 4) * 95, 280, 80)
+
+
+func _texto_edicion(id: String) -> String:
+	match id:
+		"listo": return "Listo"
+		"restaurar": return "Restaurar"
+		"menos": return "Tamaño −"
+		"mas": return "Tamaño +"
+		"ocultar": return "Mostrar" if seleccion in ocultos else "Ocultar"
+		"opacidad": return "Opacidad %d %%" % roundi(opacidad * 100)
+		"fijo": return "Stick: " + ("fijo" if fijo else "flotante")
+	return "Zurdo" if zurdo else "Diestro"
+
+
+func _accion_edicion(id: String) -> void:
+	match id:
+		"listo": editar(false)
+		"restaurar":
+			desplazados = {}
+			tamanos = {}
+			ocultos = []
+			radio = 1.0
+			fijo = false
+			escala = 1.0
+			opacidad = 1.0
+		"menos", "mas":
+			var d := 0.1 if id == "mas" else -0.1
+			if seleccion.begins_with("stick_"):
+				radio = clampf(radio + d, 0.7, 1.6)
+			elif seleccion != "":
+				tamanos[seleccion] = clampf(float(tamanos.get(seleccion, 1.0)) + d, 0.6, 1.8)
+			else:
+				escala = clampf(escala + d, 0.6, 1.6)
+		"ocultar":  # la pausa no se puede quitar: sin ella no habría cómo volver aquí
+			if seleccion in ocultos:
+				ocultos.erase(seleccion)
+			elif seleccion != "" and seleccion != "pause" and not seleccion.begins_with("stick_"):
+				ocultos.append(seleccion)
+		"opacidad": opacidad = 0.3 if opacidad >= 0.99 else minf(opacidad + 0.1, 1.0)
+		"fijo": fijo = not fijo
+		"zurdo": zurdo = not zurdo
 
 
 func _input_edicion(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if not event.pressed:
 			_arrastre.erase(event.index)
-		elif _zona_edicion(0).has_point(event.position):
-			editar(false)
-		elif _zona_edicion(1).has_point(event.position):
-			desplazados = {}
 		else:
-			for b in BOTONES:
-				if event.position.distance_to(_pos_boton(b)) <= b[3] * escala * 1.25:
-					_arrastre[event.index] = b
-					break
+			var tocado := ""
+			for i in EDITOR.size():
+				if _zona_edicion(i).has_point(event.position):
+					tocado = EDITOR[i]
+			if tocado != "":
+				_accion_edicion(tocado)
+			else:
+				seleccion = ""
+				for b in BOTONES:
+					if event.position.distance_to(_pos_boton(b)) <= _radio(b) * 1.25:
+						seleccion = String(b[0])
+						break
+				if seleccion == "":
+					for k in BASES:
+						if event.position.distance_to(_base_stick(k)) <= RADIO * radio:
+							seleccion = k
+				if seleccion != "":
+					_arrastre[event.index] = seleccion
 	elif event is InputEventScreenDrag and _arrastre.has(event.index):
-		var k := String(_arrastre[event.index][0])
+		var k: String = _arrastre[event.index]
 		desplazados[k] = desplazados.get(k, Vector2.ZERO) + event.relative
 	_dibujo.queue_redraw()
 	get_viewport().set_input_as_handled()
@@ -250,26 +383,37 @@ func _input(event: InputEvent) -> void:
 func _tocar(i: int, p: Vector2) -> void:
 	_modo_mando()
 	for b in BOTONES:
-		if p.distance_to(_pos_boton(b)) <= b[3] * escala * 1.25:
+		if _se_ve(b[0]) and p.distance_to(_pos_boton(b)) <= _radio(b) * 1.25:
 			if b[0] == &"port_auto":
 				auto_apuntar = not auto_apuntar
 				return
 			_botones_toque[i] = b[0]
+			proteger()
 			Input.action_press(b[0])
-			if b[0] == &"pause" or b[0] == &"editor":  # estas abren menús: un toque basta
+			if b[0] in [&"pause", &"editor", &"toggle_minimap"]:  # abren menús: un toque basta
 				_inyectar_accion(b[0])
 			return
 	var lado := "mover" if (p.x < _tam().x * 0.5) != zurdo else "apuntar"
+	if _en_mapa and lado == "apuntar":
+		return
 	for s in _sticks.values():
 		if s.lado == lado:
 			return
-	_sticks[i] = {"lado": lado, "centro": p, "pos": p}
+	var centro := p
+	if fijo:
+		centro = _base_stick("stick_" + lado)
+		if p.distance_to(centro) > RADIO * radio * 2.5:
+			return
+	_sticks[i] = {"lado": lado, "centro": centro, "pos": p}
+	if fijo:
+		_aplicar_stick(_sticks[i])
 
 
 func _levantar(i: int) -> void:
 	if _botones_toque.has(i):
 		Input.action_release(_botones_toque[i])
 		_botones_toque.erase(i)
+		proteger()
 	if _sticks.has(i):
 		var s = _sticks[i]
 		_sticks.erase(i)
@@ -279,14 +423,20 @@ func _levantar(i: int) -> void:
 
 func _aplicar_stick(s: Dictionary) -> void:
 	var d: Vector2 = s.pos - s.centro
-	if d.length() > RADIO:  # el centro sigue al dedo si se pasa del recorrido
-		s.centro = s.pos - d.normalized() * RADIO
-		d = s.pos - s.centro
-	var v := d / RADIO
+	var r := RADIO * radio
+	if d.length() > r:  # flotante: el centro sigue al dedo si se pasa del recorrido
+		if fijo:
+			d = d.limit_length(r)
+		else:
+			s.centro = s.pos - d.normalized() * r
+			d = s.pos - s.centro
+	var v := d / r
+	if v.length() < ZONA_MUERTA:  # zona muerta redonda: no se «pega» a las 4 direcciones
+		v = Vector2.ZERO
 	var acciones: Array = MOVER if s.lado == "mover" else APUNTAR
 	var fuerza := [maxf(-v.x, 0), maxf(v.x, 0), maxf(-v.y, 0), maxf(v.y, 0)]
 	for k in 4:
-		if fuerza[k] > ZONA_MUERTA:
+		if fuerza[k] > 0.01:
 			Input.action_press(acciones[k], fuerza[k])
 		else:
 			Input.action_release(acciones[k])
@@ -320,6 +470,7 @@ func _soltar_todo() -> void:
 		Input.action_release(a)
 	_sticks.clear()
 	_botones_toque.clear()
+	proteger()
 
 
 func _pintar() -> void:
@@ -327,20 +478,32 @@ func _pintar() -> void:
 	var fuente := ThemeDB.fallback_font
 	if editando:
 		_dibujo.draw_rect(Rect2(Vector2.ZERO, _tam()), Color(0, 0, 0, 0.75))
-		for i in 2:
+		for i in EDITOR.size():
 			var z := _zona_edicion(i)
 			_dibujo.draw_rect(z, Color(1, 1, 1, 0.2))
-			_dibujo.draw_string(fuente, z.position + Vector2(0, 56), ["Listo", "Restaurar"][i], HORIZONTAL_ALIGNMENT_CENTER, z.size.x, 34)
-		_dibujo.draw_string(fuente, Vector2(0, 110), "Arrastra cada botón donde quieras", HORIZONTAL_ALIGNMENT_CENTER, _tam().x, 30)
+			_dibujo.draw_string(fuente, z.position + Vector2(0, 52), _texto_edicion(EDITOR[i]), HORIZONTAL_ALIGNMENT_CENTER, z.size.x, 30)
+		_dibujo.draw_string(fuente, Vector2(0, 390), "Arrastra para mover. Toca uno para cambiar su tamaño u ocultarlo.", HORIZONTAL_ALIGNMENT_CENTER, _tam().x, 28)
+		for k in BASES:
+			var p := _base_stick(k)
+			_dibujo.draw_arc(p, RADIO * radio, 0, TAU, 48, Color.YELLOW if seleccion == k else c, 4.0)
+			_dibujo.draw_string(fuente, p - Vector2(100, -8), "Mover" if k == "stick_mover" else "Apuntar", HORIZONTAL_ALIGNMENT_CENTER, 200, 24)
+	elif fijo:
+		for k in BASES:
+			if not (_en_mapa and k == "stick_apuntar"):
+				_dibujo.draw_arc(_base_stick(k), RADIO * radio, 0, TAU, 48, Color(1, 1, 1, 0.12), 3.0)
 	for s in _sticks.values():
-		_dibujo.draw_circle(s.centro, RADIO, Color(1, 1, 1, 0.10))
-		_dibujo.draw_arc(s.centro, RADIO, 0, TAU, 48, c, 3.0)
-		_dibujo.draw_circle(s.pos, 46, Color(1, 1, 1, 0.35))
+		_dibujo.draw_circle(s.centro, RADIO * radio, Color(1, 1, 1, 0.10))
+		_dibujo.draw_arc(s.centro, RADIO * radio, 0, TAU, 48, c, 3.0)
+		_dibujo.draw_circle(s.centro + (s.pos - s.centro).limit_length(RADIO * radio), 46, Color(1, 1, 1, 0.35))
 	for b in BOTONES:
+		if not _se_ve(b[0]):
+			continue
 		var p := _pos_boton(b)
+		var r := _radio(b)
+		var a := 0.35 if editando and String(b[0]) in ocultos else 1.0
 		var pulsado: bool = b[0] in _botones_toque.values() or (b[0] == &"port_auto" and auto_apuntar)
-		_dibujo.draw_circle(p, b[3] * escala, Color(1, 1, 1, 0.30 if pulsado else 0.14))
-		_dibujo.draw_arc(p, b[3] * escala, 0, TAU, 40, c, 3.0)
-		var tam := 22
+		_dibujo.draw_circle(p, r, Color(1, 1, 1, (0.30 if pulsado else 0.14) * a))
+		_dibujo.draw_arc(p, r, 0, TAU, 40, Color.YELLOW if editando and seleccion == String(b[0]) else Color(c, c.a * a), 3.0)
+		var tam := int(22 * clampf(r / b[3], 0.8, 1.4))
 		var w := fuente.get_string_size(b[1], HORIZONTAL_ALIGNMENT_CENTER, -1, tam).x
-		_dibujo.draw_string(fuente, p + Vector2(-w / 2.0, tam * 0.35), b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(1, 1, 1, 0.8))
+		_dibujo.draw_string(fuente, p + Vector2(-w / 2.0, tam * 0.35), b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(1, 1, 1, 0.8 * a))

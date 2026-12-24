@@ -341,7 +341,7 @@ func panel_ajustes() -> void:
 		_caja.add_child(_boton("%s: %s" % [par[1], "SÍ" if puesto else "NO"], func():
 			a.poner(clave, not puesto)
 			panel_ajustes(), 28))
-	_caja.add_child(_boton("Controles: mover botones", func():
+	_caja.add_child(_boton("Editor de controles", func():
 		cerrar_panel()
 		t.editar(true), 28))
 	_caja.add_child(_boton("Diestro / zurdo: " + ("ZURDO" if t.zurdo else "DIESTRO"), func():

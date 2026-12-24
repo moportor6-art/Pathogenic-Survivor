@@ -298,6 +298,9 @@ func _p_auto() -> String:
 ## Controles táctiles: con toques simulados el parásito se mueve y apunta como con un mando.
 func _p_tactil() -> String:
 	await _menu_listo()
+	var sv: Node = get_tree().root.get_node("PortTactil/PortSurvivor")
+	var modo_antes: bool = sv.modo
+	sv.modo = false  # el mapa solo existe en clásico
 	if not PortTactil.activo:
 		return "los controles táctiles no se activaron con --tactil"
 	G.selected_parasite = G.ParasiteType.GREEN
@@ -336,6 +339,73 @@ func _p_tactil() -> String:
 		return "el parásito no avanzó (%.0f px)" % avance
 	if Input.get_vector(&"left", &"right", &"up", &"down").length() > 0.01:
 		return "al soltar no se suelta el movimiento"
+	var ta = PortTactil
+	var guardado := [ta.tamanos.duplicate(), ta.ocultos.duplicate(), ta.radio, ta.fijo, ta.escala, ta.opacidad, ta.desplazados.duplicate()]
+	# mapa: se abre con su botón, sale «Ir» y el viaje rápido funciona
+	var boton := func(a: StringName): return ta.BOTONES.filter(func(b): return b[0] == a)[0]
+	if ta._se_ve(&"accept") or ta._se_ve(&"secondary_shoot"):
+		return "se ven botones que no tocan"
+	if not G.current_room:
+		var pm: Vector2 = ta._pos_boton(boton.call(&"toggle_minimap"))
+		_toque(2, pm, true); await _esperar(0.1); _toque(2, pm, false); await _esperar(1.0)
+		if not G.minimap.expanded:
+			return "el botón Mapa no abrió el mapa"
+		if not ta._se_ve(&"accept"):
+			return "con el mapa abierto no sale Ir"
+		_toque(2, pm, true); await _esperar(0.1); _toque(2, pm, false); await _esperar(1.0)
+		if G.minimap.expanded:
+			return "el botón Mapa no lo cerró"
+		print("tactil: mapa abre y cierra")
+	# disparo 2 cuando un organelo lo usa
+	for p in get_tree().get_nodes_in_group(&"bodypart"):
+		if G.player.is_ancestor_of(p) and p.get("attack_button") != null:
+			p.attack_button = 1
+			await _esperar(0.7)
+			if not ta._se_ve(&"secondary_shoot"):
+				return "no sale Disparo 2"
+			var p2: Vector2 = ta._pos_boton(boton.call(&"secondary_shoot"))
+			_toque(3, p2, true); await _esperar(0.1)
+			if not Input.is_action_pressed(&"secondary_shoot"):
+				return "Disparo 2 no dispara"
+			_toque(3, p2, false); p.attack_button = 0
+			print("tactil: disparo 2 ok")
+			break
+	# Activar se mantiene pulsado aunque el juego limpie pulsaciones sin botón físico
+	var pa: Vector2 = ta._pos_boton(boton.call(&"activate"))
+	_toque(4, pa, true); await _esperar(0.3)
+	if not Input.is_action_pressed(&"activate"):
+		return "Activar se suelta solo"
+	_toque(4, pa, false); await _esperar(0.1)
+	if Input.is_action_pressed(&"activate") or not G.is_processing():
+		return "al soltar Activar no vuelve a la normalidad"
+	print("tactil: activar ok")
+	# editor: tamaño, ocultar, pausa no se quita, stick fijo
+	ta.editar(true)
+	var tocar := func(pos: Vector2):
+		var e := InputEventScreenTouch.new()
+		e.pressed = true; e.position = pos
+		ta._input_edicion(e)
+	var z := func(id: String): return ta._zona_edicion(ta.EDITOR.find(id)).get_center()
+	var esq: Array = boton.call(&"dodge")
+	var antes: float = ta._radio(esq)
+	tocar.call(ta._pos_boton(esq)); tocar.call(z.call("mas")); tocar.call(z.call("ocultar"))
+	tocar.call(ta._pos_boton(boton.call(&"pause"))); tocar.call(z.call("ocultar"))
+	tocar.call(z.call("fijo"))
+	ta.editar(false)
+	if ta._radio(esq) <= antes or ta.ocultos != ["dodge"] or not ta.fijo:
+		return "el editor no aplicó los cambios (%s %s %s)" % [ta._radio(esq), ta.ocultos, ta.fijo]
+	await _esperar(0.2)
+	var base: Vector2 = ta._base_stick("stick_mover")
+	_toque(0, base + Vector2(100, 0), true); await _esperar(0.2)
+	var v2 := Input.get_vector(&"left", &"right", &"up", &"down")
+	_toque(0, Vector2.ZERO, false)
+	if v2.x < 0.6:
+		return "el stick fijo no responde (%s)" % v2
+	ta.tamanos = guardado[0]; ta.ocultos = guardado[1]; ta.radio = guardado[2]; ta.fijo = guardado[3]
+	ta.escala = guardado[4]; ta.opacidad = guardado[5]; ta.desplazados = guardado[6]
+	ta.editar(true); ta.editar(false)
+	print("tactil: editor ok")
+	sv.modo = modo_antes
 	return ""
 
 

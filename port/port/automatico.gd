@@ -35,7 +35,7 @@ func _process(delta: float) -> void:
 	_vigilar_editor()
 	_espera_activar -= delta
 	_espera_esquivar -= delta
-	if not t.en_partida():
+	if not t.en_partida() or t.en_mapa():  # con el mapa abierto el stick lo desplaza
 		_quieto()
 		return
 	if activar and _espera_activar <= 0.0 and t._enemigo_cercano() != null:
@@ -51,8 +51,12 @@ func _process(delta: float) -> void:
 func _pulsar(a: StringName) -> void:
 	if Input.is_action_pressed(a):  # lo está pulsando el dedo
 		return
+	t.pulsos += 1
+	t.proteger()
 	Input.action_press(a)
 	get_tree().create_timer(0.12, true, false, true).timeout.connect(func():
+		t.pulsos -= 1
+		t.proteger()
 		if not a in t._botones_toque.values():
 			Input.action_release(a))
 

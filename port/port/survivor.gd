@@ -107,6 +107,10 @@ func _ready() -> void:
 		arena = 0
 	tactil.zurdo = bool(meta.leer("zurdo", false))
 	tactil.desplazados = meta.leer("desplazados", {}).duplicate()
+	tactil.tamanos = meta.leer("tamanos", {}).duplicate()
+	tactil.ocultos = meta.leer("ocultos", []).duplicate()
+	tactil.radio = float(meta.leer("radio_stick", 1.0))
+	tactil.fijo = bool(meta.leer("stick_fijo", false))
 	mejoras = Mejoras.new()
 	add_child(mejoras)
 	mejoras.elegida.connect(_al_mejorar)
