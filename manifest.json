@@ -1,24 +1,24 @@
 {
- "latest": "0.26.0",
+ "latest": "0.26.1",
  "app_min": "0.2.4",
  "app_url": {
   "windows": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/windows/PathogenicSurvivor.exe",
   "android": "https://github.com/moportor6-art/Pathogenic-Survivor/raw/builds/android/PathogenicSurvivor.apk"
  },
- "notes": "Controles: editor completo, Disparo 2/3, mapa y arreglo de Activar",
+ "notes": "Más enemigos, botón Pausa más visible y «atrás» de Android pausa en vez de cerrar",
  "layers": {
-  "0.26.0": {
+  "0.26.1": {
    "windows": {
-    "file": "capas/capa-0.26.0.pck",
-    "size": 147764,
-    "md5": "fd86be22347a3783b93624adcacc024c"
+    "file": "capas/capa-0.26.1.pck",
+    "size": 148772,
+    "md5": "ffbcb43be2660f901654f7c488ef9ffe"
    },
    "android": {
-    "file": "capas/capa-0.26.0.pck",
-    "size": 147764,
-    "md5": "fd86be22347a3783b93624adcacc024c"
+    "file": "capas/capa-0.26.1.pck",
+    "size": 148772,
+    "md5": "ffbcb43be2660f901654f7c488ef9ffe"
    }
   }
  },
- "version": "0.26.0"
+ "version": "0.26.1"
 }
