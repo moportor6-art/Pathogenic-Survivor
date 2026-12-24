@@ -1,5 +1,8 @@
 # Cambios
 
+## 0.26.2
+- **Organelos:** botón «Volver» para salir sin tener que subir de nivel, y en Survivor los enemigos se quedan quietos mientras la pantalla está abierta.
+
 ## 0.26.1
 - **Más enemigos**: empieza con tope de 14 (antes 8), tope final mayor y la sala se rellena si queda medio vacía.
 - **Botón Pausa** más grande y visible.

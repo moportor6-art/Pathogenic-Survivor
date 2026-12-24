@@ -51,6 +51,7 @@ var seleccion := ""          # elemento elegido en el editor
 var _disparos := []          # qué disparos extra usa algún organelo puesto
 var _espera_disparos := 0.0
 var _en_mapa := false
+var _volver: Button          # cierra la pantalla de Organelos (ahí no hay botones táctiles ni tecla)
 var pulsos := 0              # pulsaciones automáticas en curso
 
 
@@ -69,6 +70,14 @@ func _ready() -> void:
 	add_child.call_deferred(survivor)
 	if activo:
 		get_tree().node_added.connect(_al_entrar)
+		_volver = Button.new()
+		_volver.text = "Volver"
+		_volver.focus_mode = Control.FOCUS_NONE
+		_volver.custom_minimum_size = Vector2(240, 96)
+		_volver.add_theme_font_size_override("font_size", 36)
+		_volver.visible = false
+		_volver.pressed.connect(_inyectar_accion.bind(&"editor"))
+		add_child(_volver)
 		get_tree().quit_on_go_back = false  # «atrás» de Android pausa o vuelve, no cierra el juego a media partida
 
 
@@ -182,6 +191,13 @@ func _se_ve(a: StringName) -> bool:
 
 
 func _process(delta: float) -> void:
+	if _volver:  # al subir de nivel o colocando piezas el juego no deja cerrar: ahí no se enseña
+		var e = G.editor
+		_volver.visible = is_instance_valid(e) and e.state == G.EditorState.ACTIVE and not get_tree().paused \
+				and not e.is_choosing_mutation() and not (is_instance_valid(G.player) and G.player.is_placing())
+		if _volver.visible:
+			var m := margen_camara()
+			_volver.position = Vector2(_tam().x - m.y - 270.0, 30.0)
 	var v := en_partida()
 	if v != _visible_juego:
 		_visible_juego = v

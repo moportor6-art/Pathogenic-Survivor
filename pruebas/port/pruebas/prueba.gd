@@ -401,6 +401,17 @@ func _p_tactil() -> String:
 	if get_tree().paused:
 		return "el gesto de atrás no reanuda"
 	print("tactil: pausa ok")
+	G.editor.pending_level_ups = 0
+	var po: Vector2 = ta._pos_boton(boton.call(&"editor"))
+	_toque(6, po, true); await _esperar(0.1); _toque(6, po, false); await _esperar(3.0)
+	print("tactil: organelos estado %s eligiendo %s volver %s" % [G.editor.state, G.editor.is_choosing_mutation(), ta._volver.visible])
+	if not G.editor.active or not ta._volver.visible:
+		return "en Organelos no sale Volver"
+	var cv: Vector2 = ta._volver.get_global_transform_with_canvas() * (ta._volver.size / 2.0)
+	_toque(6, cv, true); await _esperar(0.15); _toque(6, cv, false); await _esperar(3.0)
+	if G.editor.active:
+		return "Volver no cierra Organelos"
+	print("tactil: volver ok")
 	# editor: tamaño, ocultar, pausa no se quita, stick fijo
 	ta.editar(true)
 	var tocar := func(pos: Vector2):
@@ -582,7 +593,24 @@ func _p_guardado() -> String:
 		return "la pausa no guardó la partida"
 	get_tree().paused = false
 	s.mejoras.aplicar("dano")
+	s._aparecer_enemigo(s._elegir(), s._punto_lejos(1200.0))
+	await _esperar(2.5)
+	G.editor.animate_open(true)
+	await _esperar(3.0)
+	var vivos: Array = s._vivos.filter(func(e): return is_instance_valid(e) and not e.dead and e.is_node_ready())
+	if vivos.is_empty() or vivos.any(func(e): return e.ai.active):
+		return "con Organelos abierto los enemigos siguen activos (%d)" % vivos.size()
+	G.editor.animate_close(true)
+	await _esperar(3.0)
+	if vivos.any(func(e): return is_instance_valid(e) and not e.dead and not e.ai.active):
+		return "al cerrar Organelos los enemigos no despiertan"
+	print("guardado: organelos congela ok")
 	s._espera = 9999.0  # sin oleadas: las bajas no deben cambiar solas
+	s._proxima_carta = 100000  # que matarlos no abra cartas (cerrarlas borra las mejoras)
+	for e in s._vivos.duplicate():
+		if is_instance_valid(e) and not e.dead and e.is_node_ready():
+			e.die()
+	await _esperar(1.0)
 	s.bajas = 100
 	s._proxima_carta = 500
 	s.maldicion = 1
@@ -596,7 +624,7 @@ func _p_guardado() -> String:
 	s._proxima_carta = 500
 	s.panel_mercader()
 	s.comprar("escudo", 40)
-	if s.gastado != 40 or s.puntos() != 60:
+	if s.gastado != 40 or s.puntos() != s.bajas - 40:  # las bajas pueden subir mientras tanto
 		return "el mercader no cobró (%d)" % s.gastado
 	s.ui.cerrar_panel()
 	get_tree().paused = false
@@ -626,7 +654,7 @@ func _p_guardado() -> String:
 	if G.player.mutations.size() != mutaciones or G.player.level < nivel or G.player.max_hp != vida or G.player.armor != armadura:
 		return "el cuerpo no se recuperó igual"
 	if s.bajas < 100 or s.mejoras.nivel("dano") != 1 or s.tiempo < 250.0 or s.gastado != 40 or s.maldicion != 1 or s.duracion != 900.0:
-		return "el modo no se recuperó igual"
+		return "el modo no se recuperó igual (%d %d %d %d %d %d)" % [s.bajas, s.mejoras.nivel("dano"), s.tiempo, s.gastado, s.maldicion, s.duracion]
 	await _despejar(s)
 	await _esperar(2.0)
 	if s.jefe_vivo() == null:

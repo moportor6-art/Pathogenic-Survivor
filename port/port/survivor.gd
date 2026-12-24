@@ -68,6 +68,7 @@ var _regen := 0.0
 var _biofilm := 60.0
 var _furia := 0.0
 var _congelado := 0.0
+var _quietos := false     # enemigos parados mientras la pantalla de Organelos está abierta
 var _jefe := 0
 var _proxima_carta := 12
 var _cartas_dadas := 0
@@ -218,6 +219,7 @@ func _al_empezar() -> void:
 	_biofilm = 60.0
 	_furia = 0.0
 	_congelado = 0.0
+	_quietos = false
 	_proxima_carta = 12
 	_cartas_dadas = 0
 	_revivir = gen("g_revivir")
@@ -469,6 +471,11 @@ func _physics_process(delta: float) -> void:
 		_morir()
 		return
 	ui.hud_visible(not G.editor.active)
+	if G.editor.active != _quietos:  # el juego no se pausa en Organelos: aquí los enemigos se quedan quietos
+		_quietos = G.editor.active
+		_congelar(_quietos or _congelado > 0.0)
+	if _quietos:
+		_congelar(true)  # cada cuadro: las crías y los que entran después también
 	if _revivir > 0 and G.player.hp <= 1 and G.player.armor <= 0:
 		_revivir -= 1
 		G.player.heal(G.player.max_hp)
@@ -561,7 +568,7 @@ func _efectos(delta: float, paso: float) -> void:
 	if _congelado > 0.0:
 		_congelado -= delta
 		if _congelado <= 0.0:
-			_congelar(false)
+			_congelar(_quietos)
 
 
 func _eventos(_delta: float, paso: float) -> void:
@@ -702,7 +709,7 @@ func _aparecer_enemigo(escena: PackedScene, punto: Vector2, elite := false) -> v
 	var organo: int = Meta.ARENAS[arena][2]
 	var e := _meter(escena, punto, (0.5 + tiempo / duracion) * (Organos.ORGANOS[organo][0] if organo else 1.0), elite)
 	_vivos.append(e)
-	if _congelado > 0.0:
+	if _congelado > 0.0 or _quietos:
 		e.ai.active = false
 
 
