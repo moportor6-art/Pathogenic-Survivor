@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.26.1
+- **Más enemigos**: empieza con tope de 14 (antes 8), tope final mayor y la sala se rellena si queda medio vacía.
+- **Botón Pausa** más grande y visible.
+- **Atrás** de Android: pausa o vuelve; ya no cierra el juego a media partida.
+
 ## 0.26.0
 - **Editor de controles completo** (Ajustes): mover, cambiar tamaño u ocultar cada botón, joystick fijo o flotante y su tamaño, opacidad y zurdo.
 - **Arreglo importante:** el juego soltaba al instante los botones táctiles de Activar y Activar 2 (y el pulsado automático).

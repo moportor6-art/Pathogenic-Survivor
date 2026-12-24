@@ -600,17 +600,21 @@ func _oleadas(delta: float) -> void:
 	var minuto := tiempo / 60.0
 	var d: Array = Meta.DIFICULTADES[dificultad]
 	var avance := minf(tiempo / (duracion * 0.9), 1.0)
-	_espera = lerpf(3.0, 1.2, avance) * d[3] * pow(0.93, maldicion)
+	_espera = lerpf(2.4, 1.0, avance) * d[3] * pow(0.93, maldicion)
 	_vivos = _vivos.filter(func(e): return is_instance_valid(e) and not e.dead)
 	var maximo := _maximo()
-	var tope := int((lerpf(8.0, maximo, avance) + d[2]) * _tope_factor)
-	var cuantos := mini(1 + int(tiempo / (duracion * 0.2)), tope - _vivos.size() - _pendientes)
+	var tope := int((lerpf(14.0, maximo, avance) + d[2]) * _tope_factor)
+	var hay := _vivos.size() + _pendientes
+	# Con la sala medio vacía se rellena de golpe hasta la mitad del tope, para que no haya ratos sin nadie.
+	var cuantos := mini(maxi(2 + int(tiempo / (duracion * 0.2)), tope / 2 - hay), tope - hay)
+	if hay < tope / 2:
+		_espera = minf(_espera, 1.0)
 	for i in cuantos:
 		_aparecer_enemigo(_elegir(), _punto_lejos(1200.0))
 
 
 func _maximo() -> float:
-	return 20.0 if OS.get_name() == "Android" else 28.0
+	return 28.0 if OS.get_name() == "Android" else 36.0
 
 
 ## Las oleadas especiales y élites no pasan de este tope (crías de otros enemigos incluidas).

@@ -15,12 +15,12 @@ const BOTONES := [
 	[&"activate", "Activar", Vector2(-330, -470), 62],
 	[&"activate_secondary", "Activar 2", Vector2(-120, -580), 56],
 	[&"interact", "Usar", Vector2(-480, -560), 52],
-	[&"editor", "Organelos", Vector2(-110, 90), 50],
-	[&"pause", "Pausa", Vector2(-250, 90), 44],
-	[&"port_auto", "Auto", Vector2(-390, 90), 44],  # enciende/apaga el apuntado automático
+	[&"editor", "Organelos", Vector2(-110, 90), 56],
+	[&"pause", "Pausa", Vector2(-260, 90), 60],
+	[&"port_auto", "Auto", Vector2(-410, 90), 48],  # enciende/apaga el apuntado automático
 	[&"secondary_shoot", "Disparo 2", Vector2(-330, -640), 58],  # solo con un organelo en ese disparo
 	[&"tertiary_shoot", "Disparo 3", Vector2(-180, -760), 52],
-	[&"toggle_minimap", "Mapa", Vector2(-530, 90), 44],
+	[&"toggle_minimap", "Mapa", Vector2(-550, 90), 48],
 	[&"accept", "Ir", Vector2(-160, -200), 84],  # viaje rápido, solo con el mapa abierto
 ]
 ## Centro del joystick fijo, relativo a la esquina inferior izquierda / derecha
@@ -69,6 +69,24 @@ func _ready() -> void:
 	add_child.call_deferred(survivor)
 	if activo:
 		get_tree().node_added.connect(_al_entrar)
+		get_tree().quit_on_go_back = false  # «atrás» de Android pausa o vuelve, no cierra el juego a media partida
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST or not activo:
+		return
+	var escena := get_tree().current_scene
+	var s := get_node_or_null("PortSurvivor")
+	if editando:
+		editar(false)
+	elif en_partida():
+		_inyectar_accion(&"pause")
+	elif is_instance_valid(G.editor) and G.editor.active:
+		_inyectar_accion(&"editor")
+	elif escena and escena.scene_file_path.ends_with("main_menu.tscn") and not (s and s.ui._panel.visible):
+		get_tree().quit()  # en el menú principal sí se sale
+	else:
+		_inyectar_accion(&"ui_cancel")
 
 
 ## Hueco (izquierda, derecha) que hay que dejar libre por la cámara del teléfono, en px del viewport.
@@ -502,6 +520,8 @@ func _pintar() -> void:
 		var r := _radio(b)
 		var a := 0.35 if editando and String(b[0]) in ocultos else 1.0
 		var pulsado: bool = b[0] in _botones_toque.values() or (b[0] == &"port_auto" and auto_apuntar)
+		if b[0] == &"pause":  # que se encuentre sobre cualquier fondo
+			_dibujo.draw_circle(p, r, Color(0, 0, 0, 0.45 * a))
 		_dibujo.draw_circle(p, r, Color(1, 1, 1, (0.30 if pulsado else 0.14) * a))
 		_dibujo.draw_arc(p, r, 0, TAU, 40, Color.YELLOW if editando and seleccion == String(b[0]) else Color(c, c.a * a), 3.0)
 		var tam := int(22 * clampf(r / b[3], 0.8, 1.4))

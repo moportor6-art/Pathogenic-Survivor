@@ -379,6 +379,28 @@ func _p_tactil() -> String:
 	if Input.is_action_pressed(&"activate") or not G.is_processing():
 		return "al soltar Activar no vuelve a la normalidad"
 	print("tactil: activar ok")
+	var pp: Vector2 = ta._pos_boton(boton.call(&"pause"))
+	_toque(5, pp, true); await _esperar(0.1); _toque(5, pp, false); await _esperar(1.0)
+	print("tactil: pausa %s menu %s" % [get_tree().paused, G.pause_menu.active])
+	if not get_tree().paused:
+		return "el botón Pausa no pausa"
+	var botones: Array = G.pause_menu.find_children("*", "BaseButton", true, false).filter(func(x): return x.is_visible_in_tree())
+	for x in botones:
+		print("tactil: boton %s %s %s" % [x.name, x.get_global_transform_with_canvas().origin, x.size])
+	var seguir = botones.filter(func(x): return "Resume" in x.name or "Continue" in x.name)
+	if seguir.is_empty():
+		return "no encuentro Reanudar"
+	var cs: Vector2 = seguir[0].get_global_transform_with_canvas() * (seguir[0].size / 2.0)
+	_toque(5, cs, true); await _esperar(0.15); _toque(5, cs, false); await _esperar(1.0)
+	if get_tree().paused:
+		return "tocar Reanudar no quita la pausa"
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST); await _esperar(1.0)
+	if not get_tree().paused:
+		return "el gesto de atrás no pausa"
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST); await _esperar(1.0)
+	if get_tree().paused:
+		return "el gesto de atrás no reanuda"
+	print("tactil: pausa ok")
 	# editor: tamaño, ocultar, pausa no se quita, stick fijo
 	ta.editar(true)
 	var tocar := func(pos: Vector2):
@@ -560,6 +582,7 @@ func _p_guardado() -> String:
 		return "la pausa no guardó la partida"
 	get_tree().paused = false
 	s.mejoras.aplicar("dano")
+	s._espera = 9999.0  # sin oleadas: las bajas no deben cambiar solas
 	s.bajas = 100
 	s._proxima_carta = 500
 	s.maldicion = 1
@@ -760,7 +783,7 @@ func _p_organos() -> String:
 			await _esperar(2.5)
 			var j = s.jefe_vivo()
 			if j == null:
-				fallos.append("%s: jefe %s no salió" % [nombre, s._jefes_arena[k][1]])
+				fallos.append("%s: jefe %s no salió (pausa %s panel %s marcha %s t %d editor %s muerto %s jefes %d)" % [nombre, s._jefes_arena[k][1], get_tree().paused, s.ui._panel.visible, s.en_marcha, s.tiempo, G.editor.active, G.player.dead, s._jefes_vivos.size()])
 				continue
 			print("organos: %s jefe %s vida %d en_sala %s" % [nombre, s._jefes_arena[k][1], j.hp, s.sala.is_point_inside(j.center_body.global_position)])
 			j.die()
